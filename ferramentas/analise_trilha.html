@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Na Régua · trânsito e ladeiras</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body, #mapa { margin: 0; height: 100%; background: #111214; font-family: system-ui, sans-serif; }
+  .painel { background: #111214ee; color: #f4f4f5; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; max-width: 260px; }
+  .painel h1 { font-size: 15px; margin: 0 0 4px; color: #FF6A13; }
+  .painel .faixa { display: flex; align-items: center; gap: 6px; }
+  .painel .faixa i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  .painel .faixa b { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid #fff; }
+  .painel label { display: block; margin-top: 6px; cursor: pointer; }
+  .painel small { color: #a1a1aa; }
+</style>
+</head>
+<body>
+<div id="mapa"></div>
+<script>
+// Os dados entram aqui pelo analise_trilha.py (nada sai do PC além dos pedidos de tiles).
+const DADOS = /*DADOS*/null;
+
+const mapa = L.map("mapa", { preferCanvas: true });
+// Esri: funciona aberto direto do arquivo (OSM/CARTO falham em file://)
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  maxNativeZoom: 16, maxZoom: 19, attribution: "© Esri, HERE, Garmin, © OpenStreetMap",
+}).addTo(mapa);
+
+// Camada 1: velocidade em cada trecho rodado
+const vel = L.layerGroup();
+const todos = [];
+for (const t of DADOS.vel) {
+  vel.addLayer(L.polyline(t.l, { color: t.c, weight: 4, opacity: 0.85 }));
+  todos.push(...t.l);
+}
+vel.addTo(mapa);
+
+// Camada 2: episódios abaixo de 15 km/h, classificados
+const TIPOS = {
+  congestionamento: ["#a855f7", "Congestionamento (anda-e-para)"],
+  lento: ["#ec4899", "Lento sem parar"],
+  fluxo: ["#f59e0b", "Anda-e-para normal (média > 12 km/h)"],
+  semaforo: ["#38bdf8", "Parada curta (semáforo/embarque)"],
+  estacionado: ["#71717a", "Estacionado"],
+  manobra: ["#52525b", "Manobra/curva"],
+};
+const camadas = {};
+for (const tipo of Object.keys(TIPOS)) camadas[tipo] = L.layerGroup();
+for (const e of DADOS.eps) {
+  const [cor, nome] = TIPOS[e.tipo];
+  const txt = `<b>${nome}</b><br>${e.h} · ${(e.dur / 60).toFixed(1)} min<br>avançou ${Math.round(e.desloc)} m · parou ${e.paradas}x`;
+  const raio = Math.min(14, 4 + Math.sqrt(e.dur / 15));
+  if (e.tipo === "congestionamento" || e.tipo === "lento")
+    camadas[e.tipo].addLayer(L.polyline(e.linha, { color: cor, weight: 9, opacity: 0.55 }).bindPopup(txt));
+  camadas[e.tipo].addLayer(L.circleMarker([e.lat, e.lon], { radius: raio, color: "#fff", weight: 1, fillColor: cor, fillOpacity: 0.85 }).bindPopup(txt));
+}
+camadas.congestionamento.addTo(mapa);
+camadas.lento.addTo(mapa);
+
+// Camada 3: ladeiras medidas pelo barômetro (seta = sentido em que o carro ia)
+const lad = L.layerGroup();
+for (const x of DADOS.lad) {
+  const cor = x.g > 0 ? "#f97316" : "#14b8a6";
+  lad.addLayer(L.polyline(x.l, { color: cor, weight: 6, opacity: Math.min(1, 0.4 + Math.abs(x.g) / 20) })
+    .bindPopup(`<b>${x.g > 0 ? "Subida" : "Descida"} de ${Math.abs(x.g)}%</b><br>medida pelo barômetro em ~80 m`));
+}
+
+if (todos.length) mapa.fitBounds(L.latLngBounds(todos), { padding: [20, 20] });
+
+const conta = (t) => DADOS.eps.filter((e) => e.tipo === t).length;
+const legenda = L.control({ position: "topright" });
+legenda.onAdd = () => {
+  const div = L.DomUtil.create("div", "painel");
+  div.innerHTML = `<h1>Trânsito e ladeiras</h1>` +
+    [["#7f1d1d", "< 5 km/h"], ["#dc2626", "5–15"], ["#f59e0b", "15–25"], ["#facc15", "25–40"], ["#22c55e", "40+"]]
+      .map(([c, n]) => `<div class="faixa"><i style="background:${c}"></i>${n}</div>`).join("") +
+    `<label><input type="checkbox" id="c_vel" checked> velocidade</label>` +
+    Object.entries(TIPOS).map(([t, [c, n]]) =>
+      `<label><input type="checkbox" id="c_${t}" ${t === "congestionamento" || t === "lento" ? "checked" : ""}> <b style="background:${c};display:inline-block;width:9px;height:9px;border-radius:50%"></b> ${n} (${conta(t)})</label>`).join("") +
+    `<label><input type="checkbox" id="c_lad"> ladeiras ≥6% (${DADOS.lad.length}) <small>laranja sobe, verde desce</small></label>` +
+    `<small>Clique num ponto para ver hora, duração e quanto andou.</small>`;
+  L.DomEvent.disableClickPropagation(div);
+  return div;
+};
+legenda.addTo(mapa);
+const alterna = (id, camada) => document.getElementById(id).addEventListener("change", (e) =>
+  e.target.checked ? camada.addTo(mapa) : mapa.removeLayer(camada));
+alterna("c_vel", vel);
+alterna("c_lad", lad);
+for (const t of Object.keys(TIPOS)) alterna("c_" + t, camadas[t]);
+</script>
+</body>
+</html>

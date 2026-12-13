@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Na Régua · tremor das ruas em 3D</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<style>
+  html, body, #mapa { margin: 0; height: 100%; background: #111214; font-family: system-ui, sans-serif; }
+  #lateral { position: absolute; top: 10px; left: 10px; bottom: 40px; width: 270px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  #lateral > * { pointer-events: auto; }
+  #busca { flex: none; background: #111214; border-radius: 8px; overflow: hidden; }
+  #busca input { width: 100%; box-sizing: border-box; padding: 11px 14px; border: 2px solid #3f3f46; border-radius: 8px; background: #111214; color: #f4f4f5; font: 16px system-ui, sans-serif; }
+  #busca input:focus { outline: none; border-color: #FF6A13; }
+  #busca input::placeholder { color: #a1a1aa; }
+  #resultados button { display: block; width: 100%; padding: 8px 14px; border: 0; background: none; color: #f4f4f5; font: 14px/1.35 system-ui, sans-serif; text-align: left; cursor: pointer; }
+  #resultados button:hover, #resultados button:focus-visible { background: #2a2b30; outline: none; }
+  #resultados small, #resultados p { color: #a1a1aa; font-size: 12px; }
+  #resultados small { display: block; }
+  #resultados p { margin: 0; padding: 8px 14px; }
+  #painel { min-height: 0; overflow: auto; box-sizing: border-box;
+    background: #111214ee; color: #f4f4f5; padding: 12px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+  #painel summary { font-size: 15px; font-weight: 700; color: #FF6A13; cursor: pointer; }
+  #painel h2 { font-size: 12px; margin: 12px 0 4px; color: #d4d4d8; }
+  #painel .faixa { display: flex; align-items: center; gap: 8px; }
+  #painel .faixa i { width: 18px; height: 8px; border-radius: 2px; flex: none; }
+  #painel .faixa i.buraco { width: 10px; height: 10px; margin: 0 4px; box-sizing: border-box; border-radius: 50%; background: #22d3ee; border: 2px solid #fff; }
+  #painel label { display: block; cursor: pointer; }
+  #painel small { color: #a1a1aa; display: block; }
+  #aviso { display: none; position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); background: #7f1d1d; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+  .maplibregl-popup-content { background: #111214; color: #f4f4f5; font: 13px/1.5 system-ui, sans-serif; white-space: pre-line; padding: 10px 26px 10px 12px; border-radius: 8px; }
+  .maplibregl-popup-tip { display: none; }
+  .maplibregl-popup-close-button { color: #f4f4f5; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="mapa"></div>
+<div id="lateral">
+<form id="busca" role="search">
+  <input id="endereco" type="search" placeholder="Buscar rua e número" aria-label="Buscar rua e número" autocomplete="off" spellcheck="false">
+  <div id="resultados" aria-live="polite"></div>
+</form>
+<details id="painel" open>
+  <summary>Tremor das ruas em 3D</summary>
+  <small id="resumo"></small>
+  <h2>Parede mais alta = rua treme mais</h2>
+  <div id="faixas"></div>
+  <div class="faixa"><i class="buraco"></i>buraco isolado (±25 m); com borda, visto 2+ vezes</div>
+  <h2>Mais apagado = menos passagens</h2>
+  <div id="confianca"></div>
+  <h2>Asfalto ruim (0,85 ou mais)</h2>
+  <div id="situacao"></div>
+  <h2>Mostrar</h2>
+  <label><input type="checkbox" data-camadas="satelite" checked> satélite</label>
+  <label><input type="checkbox" id="relevo" checked> relevo 3D (exagerado 1,4×)</label>
+  <label><input type="checkbox" data-camadas="predios" checked> prédios (de perto)</label>
+  <label><input type="checkbox" data-camadas="parede0,parede1,parede2" checked> paredes de tremor</label>
+  <label><input type="checkbox" data-camadas="buracos" checked> buracos isolados</label>
+  <label><input type="checkbox" data-camadas="nomes" checked> nomes das ruas</label>
+  <label><input type="checkbox" data-camadas="fora"> leituras fora da malha</label>
+  <label><input type="checkbox" id="so-repetidos"> só o que tem 2+ passagens</label>
+  <small>Botão direito + arrastar gira e inclina. Clique numa rua para ver os números.</small>
+</details>
+</div>
+<div id="aviso" role="status"></div>
+<script type="application/json" id="base-enderecos">/*ENDERECOS*/[]</script>
+<script>
+/*BUSCA*/
+</script>
+<script>
+// Os dados entram aqui pelo mapa_tremor_3d.py. Pela rede só saem os pedidos de imagem do mapa.
+const DADOS = /*DADOS*/null;
+const R = DADOS.resumo;
+const el = (id) => document.getElementById(id);
+const num = (v, casas = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const inteiro = (v) => v.toLocaleString("pt-BR");
+
+// ---------- painel ----------
+el("resumo").textContent = `${inteiro(R.km)} km medidos · ${inteiro(R.pedacos)} pedaços de rua (cada sentido conta um)`;
+for (const [cor, nome] of DADOS.faixas) {
+  const linha = document.createElement("div");
+  linha.className = "faixa";
+  const marca = document.createElement("i");
+  marca.style.background = cor;
+  linha.append(marca, nome);
+  el("faixas").append(linha);
+}
+const listar = (id, itens) => itens.forEach(([nome, n]) => {
+  const d = document.createElement("div");
+  d.textContent = `${nome}: ${inteiro(n)}`;
+  el(id).append(d);
+});
+listar("confianca", [["1 passagem", R.conf[0]], ["2 ou 3 passagens", R.conf[1]], ["4+ passagens (confiável)", R.conf[2]]]);
+listar("situacao", [["confirmados (4+)", R.confirmados], ["suspeitos (2 ou 3)", R.suspeitos], ["uma leitura só", R.uma_leitura]]);
+if (innerWidth < 700) el("painel").open = false;
+
+// ---------- mapa ----------
+const ELEVACAO = {
+  type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 14,
+  tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+  attribution: "Relevo: Mapzen/AWS Terrain Tiles | Endereços: IBGE, Censo 2022",
+};
+const geojson = (data) => ({ type: "geojson", data });
+const OPACIDADE = [0.55, 0.8, 1];  // por nível de confiança
+const RELEVO = { source: "relevo", exaggeration: 1.4 };
+
+const mapa = new maplibregl.Map({
+  container: "mapa", center: [-43.957, -19.929], zoom: 13.6, pitch: 62, bearing: -25, maxPitch: 80,
+  style: {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: {
+      satelite: { type: "raster", tileSize: 256, maxzoom: 18,
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        attribution: "Imagem: Esri, Maxar, Earthstar Geographics" },
+      relevo: ELEVACAO,
+      sombra: ELEVACAO,  // fonte separada: o MapLibre recomenda não dividir com o terreno
+      osm: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
+      linhas: geojson(DADOS.linhas), paredes: geojson(DADOS.paredes),
+      fora: geojson(DADOS.fora), buracos: geojson(DADOS.buracos),
+    },
+    sky: { "sky-color": "#5b8fc7", "horizon-color": "#c9d8e6", "fog-color": "#b9c7d3", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.85 },
+    terrain: RELEVO,
+    layers: [
+      { id: "fundo", type: "background", paint: { "background-color": "#1b1d21" } },
+      { id: "sombra", type: "hillshade", source: "sombra", paint: { "hillshade-exaggeration": 0.5, "hillshade-shadow-color": "#000" } },
+      { id: "ruas", type: "line", source: "osm", "source-layer": "transportation", minzoom: 11, paint: { "line-color": "#52555c", "line-width": 1 } },
+      // um pouco escurecido para as cores do tremor se destacarem
+      { id: "satelite", type: "raster", source: "satelite", paint: { "raster-brightness-max": 0.5, "raster-saturation": -0.45 } },
+      { id: "fora", type: "line", source: "fora", layout: { visibility: "none" },
+        paint: { "line-color": ["get", "cor"], "line-width": 2, "line-dasharray": [2, 2] } },
+      { id: "linhas", type: "line", source: "linhas", layout: { "line-cap": "butt" },
+        paint: { "line-color": ["get", "cor"],
+          "line-opacity": ["match", ["get", "conf"], 0, 0.65, 1, 0.85, 1],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 3, 18, 8],
+          // mão dupla: cada sentido do seu lado da rua
+          "line-offset": ["interpolate", ["linear"], ["zoom"], 10, ["*", 0.8, ["get", "mao2"]], 14, ["*", 1.8, ["get", "mao2"]], 18, ["*", 7, ["get", "mao2"]]] } },
+      { id: "predios", type: "fill-extrusion", source: "osm", "source-layer": "building", minzoom: 14,
+        paint: { "fill-extrusion-color": "#c8ccd2", "fill-extrusion-opacity": 0.75,
+          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0] } },
+      // a opacidade da parede não aceita valor por item, por isso uma camada por nível de confiança
+      ...OPACIDADE.map((opacidade, conf) => ({
+        id: `parede${conf}`, type: "fill-extrusion", source: "paredes", filter: ["==", ["get", "conf"], conf],
+        paint: { "fill-extrusion-color": ["get", "cor"], "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13, ["get", "h"], 17, ["*", 0.4, ["get", "h"]]], "fill-extrusion-opacity": opacidade },
+      })),
+      { id: "nomes", type: "symbol", source: "osm", "source-layer": "transportation_name", minzoom: 13,
+        layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12 },
+        paint: { "text-color": "#fff", "text-halo-color": "#111214", "text-halo-width": 1.4 } },
+      { id: "buracos", type: "circle", source: "buracos",
+        paint: { "circle-color": "#22d3ee", "circle-stroke-color": "#fff", "circle-stroke-width": ["case", [">=", ["get", "vezes"], 2], 2, 0],
+          "circle-opacity": ["case", [">=", ["get", "vezes"], 2], 1, 0.6],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["case", [">=", ["get", "vezes"], 2], 3, 1.5], 14, ["case", [">=", ["get", "vezes"], 2], 6, 3], 18, 9] } },
+    ],
+  },
+});
+mapa.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+mapa.addControl(new maplibregl.ScaleControl(), "bottom-right");
+
+// Falha de rede aparece na tela, não só no console
+mapa.on("error", (e) => {
+  console.error(e.error);
+  el("aviso").textContent = "Parte do mapa não carregou. Confira a internet e recarregue a página.";
+  el("aviso").style.display = "block";
+});
+
+// ---------- liga/desliga ----------
+mapa.on("load", () => {
+  document.querySelectorAll("[data-camadas]").forEach((caixa) => {
+    const aplicar = () => caixa.dataset.camadas.split(",").forEach((id) =>
+      mapa.setLayoutProperty(id, "visibility", caixa.checked ? "visible" : "none"));
+    caixa.addEventListener("change", aplicar);
+    aplicar();
+  });
+  el("relevo").addEventListener("change", (e) => mapa.setTerrain(e.target.checked ? RELEVO : null));
+  el("so-repetidos").addEventListener("change", (e) => {
+    const so = e.target.checked;
+    mapa.setFilter("linhas", so ? [">=", ["get", "n"], 2] : null);
+    mapa.setFilter("parede0", so ? ["==", ["get", "conf"], -1] : ["==", ["get", "conf"], 0]);
+    mapa.setFilter("buracos", so ? [">=", ["get", "passagens"], 2] : null);
+  });
+});
+
+// ---------- clique ----------
+const SITUACAO = { confirmado: "asfalto ruim confirmado", suspeito: "suspeito: faltam passagens para confirmar", uma_leitura: "ruim em uma leitura só" };
+const passagens = (n) => `${n} ${n === 1 ? "passagem" : "passagens"}`;
+const textoRua = (p) => [p.nome, `tremor ${num(p.rms)} em ${passagens(p.n)} neste sentido`,
+  p.n > 1 ? `de ${num(p.min)} a ${num(p.max)} entre as passagens` : null, SITUACAO[p.sit]].filter(Boolean).join("\n");
+const textoBuraco = (p) => `${p.nome}\nburaco isolado: apareceu em ${p.vezes} de ${passagens(p.passagens)}\npico ${num(p.pico, 1)} m/s²`;
+const TEXTO = { buracos: textoBuraco, fora: (p) => `fora da malha de ruas\ntremor ${num(p.rms)} em uma leitura` };
+const CLICAVEIS = ["buracos", "parede2", "parede1", "parede0", "linhas", "fora"];
+mapa.on("click", (e) => {
+  const [f] = mapa.queryRenderedFeatures(e.point, { layers: CLICAVEIS });
+  if (f) new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setText((TEXTO[f.layer.id] ?? textoRua)(f.properties)).addTo(mapa);
+});
+// ---------- busca de endereço (offline: o texto digitado não sai do PC) ----------
+let buscarEndereco = null;  // a base é grande, então só é lida no primeiro uso
+let marcador = null;
+const prepararBusca = () => {
+  buscarEndereco ??= criarBusca(JSON.parse(el("base-enderecos").textContent));
+  return buscarEndereco;
+};
+const tituloEndereco = (r) => (r.numero === null ? r.rua : `${r.rua}, ${r.numero}`);
+const avisoNumero = (r) => (r.exato ? null : `nº ${r.pedido} não está na base; este é o mais próximo`);
+
+function irPara(r) {
+  marcador?.remove();
+  const balao = new maplibregl.Popup({ offset: 36, maxWidth: "280px" })
+    .setText([tituloEndereco(r), `${r.bairro} · ${r.cidade}`, avisoNumero(r)].filter(Boolean).join("\n"));
+  marcador = new maplibregl.Marker({ color: "#FF6A13" }).setLngLat([r.lon, r.lat]).setPopup(balao).addTo(mapa);
+  marcador.togglePopup();
+  mapa.flyTo({ center: [r.lon, r.lat], zoom: 16.5, pitch: 55 });
+  el("endereco").value = tituloEndereco(r);
+  el("resultados").replaceChildren();
+  el("endereco").blur();
+}
+
+function mostrarResultados() {
+  const texto = el("endereco").value.trim();
+  const achados = texto.length < 3 ? [] : prepararBusca()(texto);
+  const itens = achados.map((r) => {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    const detalhe = document.createElement("small");
+    detalhe.textContent = [`${r.bairro} · ${r.cidade}`, avisoNumero(r)].filter(Boolean).join(". ");
+    botao.append(tituloEndereco(r), detalhe);
+    botao.addEventListener("click", () => irPara(r));
+    return botao;
+  });
+  if (texto.length >= 3 && !itens.length) {
+    const vazio = document.createElement("p");
+    vazio.textContent = "Nenhuma rua encontrada. Confira o nome ou tente só uma parte dele.";
+    itens.push(vazio);
+  }
+  el("resultados").replaceChildren(...itens);
+  return achados;
+}
+
+let espera;
+el("endereco").addEventListener("focus", prepararBusca, { once: true });
+el("endereco").addEventListener("input", () => {
+  clearTimeout(espera);
+  if (!el("endereco").value) marcador?.remove();  // limpar a busca tira o alfinete
+  espera = setTimeout(mostrarResultados, 150);
+});
+el("busca").addEventListener("submit", (e) => {
+  e.preventDefault();
+  clearTimeout(espera);
+  const [primeiro] = mostrarResultados();
+  if (primeiro) irPara(primeiro);
+});
+
+mapa.on("mousemove", (e) => {
+  mapa.getCanvas().style.cursor = mapa.queryRenderedFeatures(e.point, { layers: CLICAVEIS }).length ? "pointer" : "";
+});
+</script>
+</body>
+</html>

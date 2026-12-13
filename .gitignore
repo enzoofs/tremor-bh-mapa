@@ -1,0 +1,7 @@
+# Esta pasta tem trajetos de GPS, a região da casa, licenças e dados de voluntários.
+# Por isso tudo é ignorado e só os scripts são liberados. Nunca usar "git add -f" aqui.
+/*
+!/.gitignore
+!/ferramentas/
+__pycache__/
+.pytest_cache/

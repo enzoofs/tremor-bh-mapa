@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tremor BH: baixe o app e ajude a medir</title>
+<meta name="description" content="App Android gratuito que mede o quanto cada rua de BH sacode o carro.">
+<meta name="theme-color" content="#111214">
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; background: #111214; color: #f4f4f5; font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 620px; margin: 0 auto; padding: 24px 20px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { margin: 20px 0 8px; font-size: 30px; line-height: 1.15; }
+  h2 { margin: 36px 0 8px; font-size: 22px; }
+  h3 { margin: 24px 0 6px; font-size: 18px; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 0; padding-left: 22px; }
+  li { margin: 7px 0; }
+  li::marker { color: #FF6A13; }
+  a { color: #FF8A45; }
+  .botao { display: block; margin: 20px 0 8px; padding: 17px; border-radius: 10px; background: #FF6A13; color: #111214; font-weight: 700; text-align: center; text-decoration: none; }
+  .nota { color: #b4b4bc; font-size: 15px; }
+  .alerta { padding: 12px 14px; border: 1px solid #FBBF24; border-radius: 10px; }
+  #termos { margin-top: 40px; border-top: 1px solid #3f3f46; }
+  a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <a href="/">Voltar ao mapa</a>
+  <h1>Ajude a medir as ruas de BH</h1>
+  <p>O Tremor BH usa o celular preso no carro para medir o quanto cada rua sacode. O que você mede ajuda a completar o mapa.</p>
+  <p class="alerta" id="iphone" hidden>O app só funciona em Android. No iPhone ainda não dá para medir, mas o mapa abre normalmente.</p>
+  <p class="alerta" id="instagram" hidden>Você está no navegador do Instagram, que costuma bloquear downloads. Toque nos três pontinhos no canto da tela e escolha abrir no navegador.</p>
+  <a class="botao" href="/tremor-bh.apk" download>Baixar o app para Android</a>
+  <p class="nota">Versão <!--VERSAO-->, <!--TAMANHO--> MB, Android 8 ou mais novo. Grátis e em fase de teste.</p>
+  <p>Ao abrir, o app mostra os termos de uso e só começa depois que você aceitar. Eles também estão <a href="#termos">no fim desta página</a>.</p>
+
+  <h2>Como instalar</h2>
+  <ol>
+    <li>Toque em Baixar e abra o arquivo quando terminar.</li>
+    <li>O app não está na Play Store, então o Android pode pedir permissão para instalar desta fonte. Permita só se você confia no projeto.</li>
+    <li>Abra o Tremor BH, leia os termos e aceite.</li>
+    <li>Na localização, escolha Durante o uso do app, com o local exato ligado.</li>
+  </ol>
+  <p>O celular bloqueou a instalação ou algo deu errado? Me manda um print no <a href="https://ig.me/m/enzoofs" target="_blank" rel="noopener">direct do @enzoofs</a>.</p>
+
+  <section id="termos">
+    <h2>Termos de uso e privacidade</h2>
+    <!--TERMOS-->
+  </section>
+</main>
+<script>
+  const ua = navigator.userAgent;
+  document.getElementById("iphone").hidden = !/iPhone|iPad|iPod/.test(ua);
+  document.getElementById("instagram").hidden = !(/Instagram/.test(ua) && /Android/.test(ua));
+</script>
+</body>
+</html>

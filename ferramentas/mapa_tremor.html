@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Na Régua · tremor das ruas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body, #mapa { margin: 0; height: 100%; background: #111214; font-family: system-ui, sans-serif; }
+  .painel { background: #111214ee; color: #f4f4f5; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+  .painel h1 { font-size: 15px; margin: 0 0 4px; color: #FF6A13; }
+  .painel .faixa { display: flex; align-items: center; gap: 6px; }
+  .painel .faixa i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  .painel label { display: block; margin-top: 6px; cursor: pointer; }
+  .painel small { color: #a1a1aa; }
+</style>
+</head>
+<body>
+<div id="mapa"></div>
+<script>
+// Os dados entram aqui pelo mapa_tremor.py (nada sai do PC além dos pedidos de tiles do mapa).
+const DADOS = /*DADOS*/null;
+
+const mapa = L.map("mapa", { preferCanvas: true });
+// Esri: funciona aberto direto do arquivo (o OSM bloqueia páginas file:// por não mandarem Referer)
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  maxNativeZoom: 16, maxZoom: 19, attribution: "© Esri, HERE, Garmin, © OpenStreetMap",
+}).addTo(mapa);
+
+// Camada 1: trechos com o celular firme (confiáveis)
+const firmes = L.layerGroup();
+// Camada 2: trechos em que o celular mexeu (não confiar no número)
+const soltos = L.layerGroup();
+const todos = [];
+for (const l of DADOS.linhas) {
+  const linha = L.polyline(l.c, {
+    color: l.firme ? l.cor : "#71717a", weight: l.firme ? 5 : 3,
+    opacity: l.firme ? 0.9 : 0.5, dashArray: l.firme ? null : "4 6",
+  }).bindPopup(l.txt);
+  (l.firme ? firmes : soltos).addLayer(linha);
+  todos.push(...l.c);
+}
+firmes.addTo(mapa);
+
+// Camada 3: pontos ruins confirmados em 2+ passagens
+const confirmados = L.layerGroup();
+DADOS.confirmados.forEach((p, i) => {
+  L.circleMarker([p.lat, p.lon], { radius: 9, color: "#fff", weight: 2, fillColor: "#7f1d1d", fillOpacity: 0.9 })
+    .bindPopup(`<b>#${i + 1} confirmado</b><br>tremor mediano ${p.rms} em ${p.passagens} passagens<br>pico ${p.pico} m/s²`)
+    .addTo(confirmados);
+});
+confirmados.addTo(mapa);
+
+mapa.fitBounds(L.latLngBounds(todos), { padding: [20, 20] });
+
+// Legenda + liga/desliga das camadas
+const legenda = L.control({ position: "topright" });
+legenda.onAdd = () => {
+  const div = L.DomUtil.create("div", "painel");
+  div.innerHTML = `<h1>Tremor das ruas</h1><small>${DADOS.resumo}</small>` +
+    DADOS.faixas.map(([c, nome]) => `<div class="faixa"><i style="background:${c}"></i>${nome}</div>`).join("") +
+    `<label><input type="checkbox" id="cConf" checked> pontos confirmados (${DADOS.confirmados.length})</label>` +
+    `<label><input type="checkbox" id="cSolto"> trechos com celular solto</label>` +
+    `<small>Clique numa rua para ver hora, velocidade e tremor.</small>`;
+  L.DomEvent.disableClickPropagation(div);
+  return div;
+};
+legenda.addTo(mapa);
+const alterna = (id, camada) => document.getElementById(id).addEventListener("change", (e) =>
+  e.target.checked ? camada.addTo(mapa) : mapa.removeLayer(camada));
+alterna("cConf", confirmados);
+alterna("cSolto", soltos);
+</script>
+</body>
+</html>
