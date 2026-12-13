@@ -2,7 +2,7 @@
 """
 Voluntários do app Tremor BH: baixa do Supabase e prepara para entrar no mapa junto com os dados do Enzo.
 
-Cada carro, celular e suporte treme de um jeito, então cada aparelho é corrigido uma vez, e aí vale em qualquer rua:
+Cada carro, celular e lugar onde ele fica (console, suporte) treme de um jeito, então cada aparelho é corrigido uma vez, e aí vale em qualquer rua:
   1. cruzou com o Enzo: compara as ruas que os dois mediram;
   2. cruzou com alguém já corrigido: usa essa pessoa como ponte;
   3. não cruzou com ninguém: iguala o meio das medições dele ao meio de todo mundo (mais grosseiro, mas entra).
