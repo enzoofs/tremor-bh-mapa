@@ -8,6 +8,8 @@ Cada carro, celular e lugar onde ele fica (console, suporte) treme de um jeito, 
   3. não cruzou com ninguém: iguala o meio das medições dele ao meio de todo mundo (mais grosseiro, mas entra).
 Ninguém precisa passar onde o outro passou para a rua aparecer no mapa.
 
+Moto fica guardada, mas fora do mapa, até haver dados para comparar com carro. Sem resposta (app 1.0 a 1.2) conta como carro.
+
 Uso: python3 -I voluntarios.py     baixa tudo para voluntarios/medicoes.json
 Chave secreta do Supabase (só no PC): ~/.segredos/tremor-bh-supabase.txt
 """
@@ -33,7 +35,7 @@ PAGINA = 500
 
 AREA = (-20.25, -44.35, -19.45, -43.60)  # BH e vizinhas: sul, oeste, norte, leste
 MIN_EM_COMUM = 30         # pedaços de rua medidos pelos dois
-FATOR = (0.4, 2.5)        # fora disso não é diferença de carro, é medição errada
+FATOR = (0.25, 4.0)       # fora disso não é diferença de carro, é medição errada. Já veio um carro que treme 3x mais, e os dados batiam
 MIN_SOZINHO = 100         # sem cruzar com ninguém: pedaços para o meio dele ser confiável (~5 km)
 MAX_DISPERSAO = 0.5       # metade dos pedaços precisa bater dentro de ~50% depois de corrigir
 HORA_MS = 3_600_000
@@ -45,7 +47,7 @@ def baixar():
         sys.exit(f"falta a chave secreta em {CHAVE}")
     chave, lotes = CHAVE.read_text().strip(), []
     while True:
-        url = f"{URL}/rest/v1/medicoes?select=lote,aparelho,trechos&order=lote&limit={PAGINA}&offset={len(lotes)}"
+        url = f"{URL}/rest/v1/medicoes?select=*&order=lote&limit={PAGINA}&offset={len(lotes)}"
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"apikey": chave}), timeout=60) as r:
                 pagina = json.load(r)
@@ -115,6 +117,8 @@ def corrigir(trechos, fator):
 
 def juntar(malha, meus, lotes, expoente):
     """Trechos dos voluntários já corrigidos, no formato do mapa. Não inclui os do Enzo."""
+    motos = {l["aparelho"] for l in lotes if l.get("veiculo") == "moto"}
+    lotes = [l for l in lotes if l.get("veiculo") != "moto"]
     por_aparelho = defaultdict(list)
     for n, lote in enumerate(sorted(lotes, key=lambda l: l["lote"])):
         # sem horário de verdade: o mesmo lote é uma passagem, e cada lote fica longe do outro (e das datas do Enzo)
@@ -147,7 +151,7 @@ def juntar(malha, meus, lotes, expoente):
             esperando += 1
         else:
             prontos = prontos + corrigir(por_aparelho[a], fator)
-    return {"trechos": prontos, "aceitos": len(por_aparelho) - esperando, "esperando": esperando}
+    return {"trechos": prontos, "aceitos": len(por_aparelho) - esperando, "esperando": esperando, "motos": len(motos)}
 
 
 if __name__ == "__main__":

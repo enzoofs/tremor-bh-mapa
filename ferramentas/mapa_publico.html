@@ -22,6 +22,7 @@
   #resultados button { display: block; width: 100%; padding: 10px 14px; border: 0; background: none; color: #f4f4f5; font: 15px/1.35 system-ui, sans-serif; text-align: left; cursor: pointer; }
   #resultados button:hover, #resultados button:focus-visible { background: #2a2b30; outline: none; }
   #resultados p { margin: 0; padding: 10px 14px; }
+  #legenda > small { display: block; }
   small, #resultados p { color: #a1a1aa; font-size: 13px; }
   #resultados small { display: block; }
   #painel { position: absolute; z-index: 1; left: 10px; bottom: calc(44px + env(safe-area-inset-bottom)); width: min(330px, calc(100% - 20px)); box-sizing: border-box; padding: 14px; font-size: 14px; line-height: 1.45; }
@@ -62,6 +63,7 @@
   <div id="legenda">
   <h1>Mapa de tremores de BH</h1>
   <small id="resumo">Carregando as ruas…</small>
+  <small>Atualizado todo dia, por volta das 4h da manhã.</small>
   <div id="escala" aria-hidden="true"></div>
   <div id="pontas"><small>rua lisa</small><small>sacode muito</small></div>
   <details>

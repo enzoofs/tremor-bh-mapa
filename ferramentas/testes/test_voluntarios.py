@@ -87,3 +87,23 @@ def test_lixo_e_descartado():
     assert v.validar(ruins) == []
     assert len(v.validar([linha(0)])) == 1
     assert v.validar("texto") == []
+
+
+def test_moto_fica_guardada_fora_do_mapa():
+    linhas = [linha(50 * i, rms=2 * (0.4 + 0.01 * i)) for i in range(N)]
+    r = v.juntar(malha(), meus(), [{**lote(linhas), "veiculo": "moto"}], expoente=0)
+    assert (r["trechos"], r["aceitos"], r["motos"]) == ([], 0, 1)
+
+
+def test_mesma_pessoa_de_carro_e_de_moto_so_entra_de_carro():
+    linhas = [linha(50 * i, rms=2 * (0.4 + 0.01 * i)) for i in range(N)]
+    moto = [linha(50 * i, rms=5) for i in range(N)]
+    r = v.juntar(malha(), meus(), [{**lote(linhas), "veiculo": "carro"}, {**lote(moto, nome="l2"), "veiculo": "moto"}], expoente=0)
+    assert len(r["trechos"]) == N
+    assert abs(r["trechos"][10]["rms_c"] - 0.5) < 0.02
+
+
+def test_sem_resposta_conta_como_carro_e_tremer_3x_mais_e_aceito():
+    dele = lote([linha(50 * i, rms=3 * (0.4 + 0.01 * i), pico=9) for i in range(N)])
+    r = v.juntar(malha(), meus(), [{**dele, "veiculo": None}], expoente=0)
+    assert (r["aceitos"], r["motos"]) == (1, 0)

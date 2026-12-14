@@ -137,7 +137,7 @@ def gerar_dados(pasta, zonas):
     expoente = tremor.efeito_velocidade(trechos)["expoente"]
     extra = voluntarios.juntar(malha, trechos, voluntarios.ler(), expoente)
     trechos = trechos + extra["trechos"]
-    print(f"voluntários: {extra['aceitos']} aparelho(s) no mapa, {extra['esperando']} esperando mais dados ou com medição estranha")
+    print(f"voluntários: {extra['aceitos']} aparelho(s) no mapa, {extra['esperando']} esperando mais dados ou com medição estranha, {extra['motos']} de moto (fora do mapa)")
     tremor.tipos_defeito(trechos)
     return montar_publico(malha, trechos, zonas)
 
