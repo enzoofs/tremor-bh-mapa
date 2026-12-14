@@ -1,0 +1,36 @@
+# Roda ferramentas/atualizar_site.py todo dia, sem depender do PC do Enzo.
+# Segredos (Settings > Secrets > Actions): NA_REGUA_SUPABASE, TREMOR_BH_SUPABASE, PRIVACIDADE_JSON, VERCEL_TOKEN.
+name: Atualizar o mapa
+on:
+  schedule:
+    - cron: "17 7 * * *"   # 4h17 em BH; fora da hora cheia, quando o GitHub atrasa mais
+  workflow_dispatch:
+    inputs:
+      ensaio:
+        description: Fazer tudo, menos publicar
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency: atualizar-mapa
+jobs:
+  mapa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar
+        env:
+          NA_REGUA: ${{ secrets.NA_REGUA_SUPABASE }}
+          TREMOR_BH: ${{ secrets.TREMOR_BH_SUPABASE }}
+          PRIVACIDADE: ${{ secrets.PRIVACIDADE_JSON }}
+        run: nuvem/preparar.sh
+      - name: Atualizar
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: team_wTSJb7BStdbPOSGx0ddDOu2j
+          VERCEL_PROJECT_ID: prj_4dNDgBVx1fCy8aR7f6YONGweDWtn
+          ENSAIO: ${{ inputs.ensaio && '--ensaio' || '' }}
+        run: python3 -I ferramentas/atualizar_site.py $ENSAIO

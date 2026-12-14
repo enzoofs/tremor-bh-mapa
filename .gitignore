@@ -3,5 +3,7 @@
 /*
 !/.gitignore
 !/ferramentas/
+!/nuvem/
+!/.github/
 __pycache__/
 .pytest_cache/

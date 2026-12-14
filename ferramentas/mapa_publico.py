@@ -108,6 +108,15 @@ def pagina_baixar(modelo, termos, versao, tamanho):
             .replace("<!--TERMOS-->", blocos))
 
 
+def config_vercel():
+    return json.dumps({"cleanUrls": True, "redirects": [
+        # endereço antigo: o app 1.1 ainda aponta para ele
+        {"source": f"/{resto}", "has": [{"type": "host", "value": "mapa-tremores-bh.vercel.app"}],
+         "destination": f"https://tremor-bh.vercel.app/{resto}", "permanent": False} for resto in ("", ":resto+")], "headers": [{"source": "/tremor-bh.apk", "headers": [
+        {"key": "Content-Type", "value": "application/vnd.android.package-archive"},
+        {"key": "Content-Disposition", "value": "attachment; filename=tremor-bh.apk"}]}]}, indent=1)
+
+
 def publicar_app(site):
     info = json.loads((APK / "output-metadata.json").read_text())["elements"][0]
     apk = APK / info["outputFile"]
@@ -116,12 +125,7 @@ def publicar_app(site):
     shutil.copyfile(apk, site / "tremor-bh.apk")
     (site / "baixar.html").write_text(
         pagina_baixar(BAIXAR.read_text(), json.loads(TERMOS.read_text()), info["versionName"], apk.stat().st_size))
-    (site / "vercel.json").write_text(json.dumps({"cleanUrls": True, "redirects": [
-        # endereço antigo: o app 1.1 ainda aponta para ele
-        {"source": f"/{resto}", "has": [{"type": "host", "value": "mapa-tremores-bh.vercel.app"}],
-         "destination": f"https://tremor-bh.vercel.app/{resto}", "permanent": False} for resto in ("", ":resto+")], "headers": [{"source": "/tremor-bh.apk", "headers": [
-        {"key": "Content-Type", "value": "application/vnd.android.package-archive"},
-        {"key": "Content-Disposition", "value": "attachment; filename=tremor-bh.apk"}]}]}, indent=1))
+    (site / "vercel.json").write_text(config_vercel())
 
 
 def gerar_dados(pasta, zonas):
