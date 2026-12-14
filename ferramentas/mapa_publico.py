@@ -124,6 +124,24 @@ def publicar_app(site):
         {"key": "Content-Disposition", "value": "attachment; filename=tremor-bh.apk"}]}]}, indent=1))
 
 
+def gerar_dados(pasta, zonas):
+    """Dados do site: os trechos do Enzo mais os dos voluntários, já sem as áreas privadas."""
+    trechos = m.carregar(pasta)
+    if not trechos:
+        sys.exit(f"nenhum trecho firme em {pasta}")
+    malha = m.Malha(json.loads(m.VIAS.read_text())["elements"])
+    expoente = tremor.efeito_velocidade(trechos)["expoente"]
+    extra = voluntarios.juntar(malha, trechos, voluntarios.ler(), expoente)
+    trechos = trechos + extra["trechos"]
+    print(f"voluntários: {extra['aceitos']} aparelho(s) no mapa, {extra['esperando']} esperando mais dados ou com medição estranha")
+    tremor.tipos_defeito(trechos)
+    return montar_publico(malha, trechos, zonas)
+
+
+def texto_dados(dados):
+    return json.dumps(dados, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["--esconder"] and len(args) in (3, 4):
@@ -135,19 +153,10 @@ def main():
     if len(args) != 2:
         sys.exit(__doc__)
     zonas = ler_zonas()
-    trechos = m.carregar(args[0])
-    if not trechos:
-        sys.exit(f"nenhum trecho firme em {args[0]}")
-    malha = m.Malha(json.loads(m.VIAS.read_text())["elements"])
-    expoente = tremor.efeito_velocidade(trechos)["expoente"]
-    extra = voluntarios.juntar(malha, trechos, voluntarios.ler(), expoente)
-    trechos = trechos + extra["trechos"]
-    print(f"voluntários: {extra['aceitos']} aparelho(s) no mapa, {extra['esperando']} esperando mais dados ou com medição estranha")
-    tremor.tipos_defeito(trechos)
-    dados = montar_publico(malha, trechos, zonas)
+    dados = gerar_dados(args[0], zonas)
     site = Path(args[1])
     site.mkdir(parents=True, exist_ok=True)
-    (site / "dados.json").write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+    (site / "dados.json").write_text(texto_dados(dados))
     shutil.copyfile(MODELO, site / "index.html")
     shutil.copyfile(m.BUSCA, site / "busca_endereco.js")
     shutil.copyfile(m.ENDERECOS, site / "enderecos.json")
