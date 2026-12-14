@@ -44,6 +44,7 @@
   #mais { max-height: 34vh; overflow: auto; }
   #mais p { margin: 6px 0; }
   label { display: block; padding: 5px 0; cursor: pointer; }
+  #ver-satelite { padding: 10px 0 2px; }
   .ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #22d3ee; border: 2px solid #fff; vertical-align: -1px; }
   #ajudar { display: block; margin-top: 12px; padding: 12px; border-radius: 8px; background: #FF6A13; color: #111214; font-weight: 700; text-align: center; text-decoration: none; }
   #alternar { float: right; margin: -4px -4px 0 8px; min-height: 40px; padding: 0 12px; border: 1px solid #3f3f46; border-radius: 8px; background: #2a2b30; color: #f4f4f5; font: 14px system-ui, sans-serif; cursor: pointer; }
@@ -80,6 +81,7 @@
     <label><input type="radio" name="modo" value="lentidao"><span>Lentidão</span></label>
   </fieldset>
   <select id="quando" aria-label="Horário" hidden></select>
+  <label id="ver-satelite"><input type="checkbox" id="satelite"> Imagem de satélite</label>
   <div id="escala" aria-hidden="true"></div>
   <div id="pontas"><small id="ponta1">rua lisa</small><small id="ponta2">sacode muito</small></div>
   <details>
@@ -96,7 +98,7 @@
       <p>Rua de calçamento treme mais que asfalto mesmo sem defeito. O tipo de piso vem do cadastro da prefeitura, que é antigo.</p>
       <p><span class="ponto"></span> Solavanco isolado, com posição aproximada. Pode ser buraco, tampa de bueiro ou remendo: o celular sente a pancada, mas não vê o que é.</p>
       </div>
-      <p>Toque fora de uma rua medida para ver o resumo do bairro.</p>
+      <p>No celular, segure o dedo no mapa para ver o resumo do bairro. No computador, clique fora de uma rua medida.</p>
       <label><input type="checkbox" id="so-repetidos"> Só ruas com 2 passagens ou mais</label>
       <label><input type="checkbox" id="relevo" checked> Relevo 3D</label>
       <p><small>Algumas áreas foram apagadas por privacidade. O mapa não mostra datas nem trajetos.</small></p>
@@ -203,6 +205,9 @@ function prepararLentidao(dados, quando) {
 const ELEVACAO = { type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 14,
   tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
   attribution: "Relevo: Mapzen/AWS | Endereços: IBGE, Censo 2022 | Piso e bairros: PBH/BHMap" };
+const SATELITE = { type: "raster", tileSize: 256, maxzoom: 19, attribution: "Imagem: Esri, Maxar, Earthstar Geographics",
+  tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] };
+const SEM_SATELITE = ["verde", "sombra", "agua", "ruas", "predios"];  // cobririam a foto
 const RELEVO = { source: "relevo", exaggeration: 1.4 };
 const OPACIDADE = [0.5, 0.8, 1];
 const osm = (id, camada, type, extra) => ({ id, type, source: "osm", "source-layer": camada, ...extra });
@@ -212,11 +217,12 @@ const mapa = new maplibregl.Map({
   style: {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-    sources: { osm: { type: "vector", url: "https://tiles.openfreemap.org/planet" }, relevo: ELEVACAO, sombra: ELEVACAO },
+    sources: { osm: { type: "vector", url: "https://tiles.openfreemap.org/planet" }, relevo: ELEVACAO, sombra: ELEVACAO, satelite: SATELITE },
     sky: { "sky-color": "#1b2330", "horizon-color": "#2b3340", "fog-color": "#1b1d21", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.85 },
     terrain: RELEVO,
     layers: [
       { id: "fundo", type: "background", paint: { "background-color": "#1b1d21" } },
+      { id: "satelite", type: "raster", source: "satelite", layout: { visibility: "none" }, paint: { "raster-brightness-max": 0.75 } },
       osm("verde", "landcover", "fill", { paint: { "fill-color": "#1f2a22" } }),
       { id: "sombra", type: "hillshade", source: "sombra", paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#000", "hillshade-highlight-color": "#3a3d44" } },
       osm("agua", "water", "fill", { paint: { "fill-color": "#16324a" } }),
@@ -317,7 +323,7 @@ function ligarModos(tremor, faixasTremor) {
     el("quando").hidden = el("ler-lentidao").hidden = !lento;
     el("ler-tremor").hidden = lento;
     mapa.setLayoutProperty("buracos", "visibility", lento ? "none" : "visible");
-    document.querySelector(".maplibregl-popup")?.remove();
+    fecharBalao();
   }
   el("modo").addEventListener("change", trocar);
   el("quando").addEventListener("change", trocar);
@@ -327,6 +333,10 @@ el("alternar").addEventListener("click", () => {
   const fechado = el("painel").classList.toggle("fechado");
   el("alternar").textContent = fechado ? "Legenda" : "Esconder";
   el("alternar").setAttribute("aria-expanded", String(!fechado));
+});
+el("satelite").addEventListener("change", (e) => {
+  mapa.setLayoutProperty("satelite", "visibility", e.target.checked ? "visible" : "none");
+  for (const id of SEM_SATELITE) mapa.setLayoutProperty(id, "visibility", e.target.checked ? "none" : "visible");
 });
 el("relevo").addEventListener("change", (e) => mapa.setTerrain(e.target.checked ? RELEVO : null));
 
@@ -366,11 +376,14 @@ function balao(lngLat, texto, abrirBairro) {
   caixa.append(texto, botao, bairro);
   mostrarBalao(lngLat, caixa);
 }
+let aberto = null;
+const fecharBalao = () => { aberto?.remove(); aberto = null; };
 function mostrarBalao(lngLat, caixa) {
-  document.querySelector(".maplibregl-popup")?.remove();
-  mapa.getSource("bairro").setData(colecao([]));
-  return new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(lngLat).setDOMContent(caixa).addTo(mapa);
+  fecharBalao();
+  aberto = new maplibregl.Popup({ maxWidth: "280px", closeOnClick: false }).setLngLat(lngLat).setDOMContent(caixa).addTo(mapa);
+  return aberto;
 }
+const VULNERAVEL = { "Baixo": "baixa", "Médio": "média", "Elevado": "alta", "Muito Elevado": "muito alta" };
 const TREMOR_BAIRRO = { "Rua lisa": "Ruas lisas" };
 function textoBairro([nome, moradores, ivs], r, tremorBH) {
   return [nome, moradores && `${num(moradores, 0)} moradores (Censo 2022)`, "",
@@ -378,7 +391,7 @@ function textoBairro([nome, moradores, ivs], r, tremorBH) {
     ...(r.rms === null ? [r.km > 0 && "Ainda é pouco para dizer se o bairro treme"] : [
       `${TREMOR_BAIRRO[nivel(r)] ?? nivel(r)}: ${num(r.rms, 2)} m/s² (no mapa todo: ${num(tremorBH, 2)})`, `${r.ruins}% dos pedaços sacodem muito`]),
     r.kmh !== null && `Velocidade típica: ${num(r.kmh, 0)} km/h`, "",
-    ivs && `Vulnerabilidade social (saúde, 2012): ${ivs[1]}% dos moradores em área de risco ${ivs[0].toLowerCase()}`,
+    ivs && `Condições de vida: ${ivs[1]}% dos moradores em áreas de vulnerabilidade ${VULNERAVEL[ivs[0]]} (renda, escolaridade e saneamento; índice da prefeitura de 2012)`,
     r.km > 0 && "Vale para as ruas medidas, não para o bairro inteiro.",
   ].filter((linha) => linha !== null && linha !== false && linha !== undefined).join("\n");
 }
@@ -403,15 +416,33 @@ function ligarBairros(dados) {
     }
   };
 }
+const SEGURAR_MS = 500, FOLGA_DEDO_PX = 10;
 function ligarCliques(abrirBairro) {
   const layers = ["buracos", "parede2", "parede1", "parede0", "linhas"];
   const perto = ({ x, y }, r) => mapa.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
-  const abrirEm = (lngLat, ponto = mapa.project(lngLat)) => {
+  const abrirEm = (lngLat, ponto = mapa.project(lngLat), semRua = fecharBalao) => {
     const f = mapa.queryRenderedFeatures(ponto, { layers })[0] ?? perto(ponto, 10)[0];  // folga para o dedo
     if (f) balao(lngLat, textoDe(f), abrirBairro);
-    else abrirBairro(lngLat);
+    else semRua();
   };
-  mapa.on("click", (e) => abrirEm(e.lngLat, e.point));
+  // no celular o bairro abre segurando o dedo: um toque solto é fácil de dar sem querer ao arrastar o mapa
+  let dedo = null, ultimoToque = -Infinity, segurou = false;
+  const soltar = () => { clearTimeout(dedo?.espera); dedo = null; };
+  mapa.on("touchstart", (e) => {
+    soltar();
+    ultimoToque = performance.now();
+    segurou = false;
+    if (e.points.length > 1) return;  // dois dedos é zoom
+    dedo = { ponto: e.point, espera: setTimeout(() => { segurou = true; navigator.vibrate?.(15); abrirBairro(e.lngLat); }, SEGURAR_MS) };
+  });
+  mapa.on("touchmove", (e) => { if (dedo && (e.points.length > 1 || e.point.dist(dedo.ponto) > FOLGA_DEDO_PX)) soltar(); });
+  mapa.on("touchend", () => { ultimoToque = performance.now(); soltar(); });
+  mapa.on("touchcancel", soltar);
+  mapa.on("click", (e) => {
+    const foiDedo = performance.now() - ultimoToque < 1000;
+    if (foiDedo && segurou) return;  // é o dedo saindo da tela depois de segurar
+    abrirEm(e.lngLat, e.point, foiDedo ? fecharBalao : () => abrirBairro(e.lngLat));
+  });
   return abrirEm;
 }
 
