@@ -12,6 +12,7 @@ O que fica de fora, de propósito:
 A página, os dados e os endereços são arquivos separados: os endereços só baixam se alguém usar a busca.
 
 Uso:
+  python3 -I mapa_publico.py --atualizar        baixa os dois bancos e gera site-publico/ (não publica)
   python3 -I mapa_publico.py <pasta ruas> <pasta do site>
   python3 -I mapa_publico.py --esconder <lat> <lon> [raio em metros]
 """
@@ -28,6 +29,7 @@ sys.path.insert(0, str(AQUI))
 import analise_tremor as tremor  # noqa: E402
 import geo_bh  # noqa: E402
 import mapa_tremor_3d as m  # noqa: E402
+import meus_dados  # noqa: E402
 import voluntarios  # noqa: E402
 
 ZONAS = AQUI.parent / "privacidade.json"  # nunca vai para a pasta do site
@@ -126,6 +128,10 @@ def main():
     args = sys.argv[1:]
     if args[:1] == ["--esconder"] and len(args) in (3, 4):
         return esconder(float(args[1]), float(args[2]), int(args[3]) if len(args) == 4 else RAIO_PADRAO_M)
+    if args == ["--atualizar"]:
+        meus_dados.gravar(meus_dados.baixar())
+        voluntarios.baixar()
+        args = [meus_dados.PASTA, AQUI.parent / "site-publico"]
     if len(args) != 2:
         sys.exit(__doc__)
     zonas = ler_zonas()
