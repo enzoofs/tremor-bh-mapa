@@ -28,9 +28,11 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import analise_tremor as tremor  # noqa: E402
 import geo_bh  # noqa: E402
+import lentidao  # noqa: E402
 import mapa_tremor_3d as m  # noqa: E402
 import meus_dados  # noqa: E402
 import voluntarios  # noqa: E402
+from privacidade import toca_zona  # noqa: E402
 
 ZONAS = AQUI.parent / "privacidade.json"  # nunca vai para a pasta do site
 MODELO = AQUI / "mapa_publico.html"
@@ -40,7 +42,6 @@ TERMOS = APP / "src" / "main" / "assets" / "termos.json"  # os mesmos que o app 
 APK = APP / "build" / "outputs" / "apk" / "release"
 RAIO_PADRAO_M = 1000
 DESLOCA_M = (300, 600)  # o centro da área apagada não pode ser o lugar escondido
-PASSO_ZONA_M = 5
 
 CAMPOS_RUA = ("nome", "rms", "conf", "mao2", "pontos")       # nome = posição na lista de nomes
 CAMPOS_BURACO = ("nome", "pico", "repetido", "lon", "lat")
@@ -70,14 +71,6 @@ def esconder(lat, lon, raio):
     ZONAS.write_text(json.dumps([*antigas, zona_deslocada(*geo_bh.para_utm(lat, lon), raio)], indent=1))
     ZONAS.chmod(0o600)
     print(f"área de {raio} m adicionada; total: {len(antigas) + 1}")
-
-
-def toca_zona(pts, zonas):
-    """Alguma parte da linha está dentro de uma área privada?"""
-    n = max(1, math.ceil(m.comprimento(pts) / PASSO_ZONA_M))
-    total = m.comprimento(pts)
-    amostras = [m.ponto_em(pts, total * i / n) for i in range(n + 1)]
-    return any(math.dist(p, (z["x"], z["y"])) <= z["raio"] for p in amostras for z in zonas)
 
 
 # ---------- dados do site ----------
@@ -125,7 +118,19 @@ def publicar_app(site):
     shutil.copyfile(apk, site / "tremor-bh.apk")
     (site / "baixar.html").write_text(
         pagina_baixar(BAIXAR.read_text(), json.loads(TERMOS.read_text()), info["versionName"], apk.stat().st_size))
+    (site / "versao.json").write_text(json.dumps({"codigo": info["versionCode"], "nome": info["versionName"]}))  # o app confere se há versão nova
     (site / "vercel.json").write_text(config_vercel())
+
+
+def gerar_lentidao(zonas):
+    """Baixa a trilha direto do banco: ela tem o caminho completo, então não fica em arquivo."""
+    malha = m.Malha(json.loads(m.VIAS.read_text())["elements"])
+    meus = lentidao.trechos(lentidao.pontos(meus_dados.baixar("trilha", lentidao.DIAS)))
+    if not meus:
+        sys.exit("a trilha do Na Régua veio vazia")
+    deles = lentidao.de_voluntarios(voluntarios.baixar_tabela("velocidades"))
+    print(f"lentidão: {len(meus)} trechos do Enzo e {len(deles)} de voluntários")
+    return lentidao.montar_publico(malha, meus + deles, zonas)
 
 
 def gerar_dados(pasta, zonas):
@@ -161,6 +166,7 @@ def main():
     site = Path(args[1])
     site.mkdir(parents=True, exist_ok=True)
     (site / "dados.json").write_text(texto_dados(dados))
+    (site / "lentidao.json").write_text(texto_dados(gerar_lentidao(zonas)))
     shutil.copyfile(MODELO, site / "index.html")
     shutil.copyfile(m.BUSCA, site / "busca_endereco.js")
     shutil.copyfile(m.ENDERECOS, site / "enderecos.json")

@@ -27,6 +27,15 @@
   #resultados small { display: block; }
   #painel { position: absolute; z-index: 1; left: 10px; bottom: calc(44px + env(safe-area-inset-bottom)); width: min(330px, calc(100% - 20px)); box-sizing: border-box; padding: 14px; font-size: 14px; line-height: 1.45; }
   h1 { margin: 0 0 2px; font-size: 18px; }
+  #modo { display: flex; gap: 4px; margin: 12px 0 0; padding: 4px; border: 0; border-radius: 10px; background: #2a2b30; }
+  #modo label { flex: 1; padding: 0; text-align: center; }
+  #modo input { position: absolute; opacity: 0; pointer-events: none; }
+  #modo span { display: block; padding: 9px 0; border-radius: 7px; }
+  #modo input:checked + span { background: #f4f4f5; color: #111214; font-weight: 700; }
+  #modo input:focus-visible + span { outline: 2px solid #FF6A13; outline-offset: 1px; }
+  #quando { width: 100%; min-height: 44px; margin-top: 8px; padding: 0 10px; border: 1px solid #3f3f46; border-radius: 8px; background: #2a2b30; color: #f4f4f5; font: 16px system-ui, sans-serif; }
+  #quando:focus-visible { outline: 2px solid #FF6A13; }
+  [hidden] { display: none !important; }
   #escala { display: flex; gap: 3px; margin: 10px 0 4px; }
   #escala i { flex: 1; height: 10px; border-radius: 3px; }
   #pontas { display: flex; justify-content: space-between; }
@@ -61,17 +70,29 @@
 <div id="painel">
   <button id="alternar" type="button" aria-expanded="true" aria-controls="legenda">Esconder</button>
   <div id="legenda">
-  <h1>Mapa de tremores de BH</h1>
+  <h1 id="titulo">Mapa de tremores de BH</h1>
   <small id="resumo">Carregando as ruas…</small>
   <small>Atualizado todo dia, por volta das 4h da manhã.</small>
+  <fieldset id="modo" aria-label="O que mostrar no mapa">
+    <label><input type="radio" name="modo" value="tremor" checked><span>Tremor</span></label>
+    <label><input type="radio" name="modo" value="lentidao"><span>Lentidão</span></label>
+  </fieldset>
+  <select id="quando" aria-label="Horário" hidden></select>
   <div id="escala" aria-hidden="true"></div>
-  <div id="pontas"><small>rua lisa</small><small>sacode muito</small></div>
+  <div id="pontas"><small id="ponta1">rua lisa</small><small id="ponta2">sacode muito</small></div>
   <details>
     <summary>Como ler o mapa</summary>
     <div id="mais">
+      <div id="ler-lentidao" hidden>
+        <p>A cor é a velocidade média do carro em cada pedaço de 50 m, contando fila e semáforo. Quanto mais alta a parede, mais devagar. Toque numa rua para ver.</p>
+        <p>Cor apagada é rua medida uma vez só naquele horário, e pode ter sido um dia ruim.</p>
+        <p>Nas ruas de bairro o tempo parado não conta, porque pode ser só uma parada. Rua estreita é devagar mesmo sem trânsito.</p>
+      </div>
+      <div id="ler-tremor">
       <p>Um celular parado dentro do carro mede o quanto cada pedaço de 50 m sacode. Quanto mais alta a parede, mais a rua treme. Toque numa rua para ver.</p>
       <p>Cor apagada é rua medida uma vez só. Só dá para confiar com 4 passagens ou mais no mesmo sentido.</p>
       <p><span class="ponto"></span> Buraco isolado, com posição aproximada.</p>
+      </div>
       <label><input type="checkbox" id="so-repetidos"> Só ruas com 2 passagens ou mais</label>
       <label><input type="checkbox" id="relevo" checked> Relevo 3D</label>
       <p><small>Algumas áreas foram apagadas por privacidade. O mapa não mostra datas nem trajetos.</small></p>
@@ -119,8 +140,22 @@ function preparar(dados) {
     linhas.push(feicao("LineString", pts, props));
     paredes.push(feicao("Polygon", [parede(pts, mao2 ? 4 : 0, 5)], props));
   }
-  const buracos = dados.buracos.map(([nome, pico, repetido, lon, lat]) => feicao("Point", [lon, lat], { nome: dados.nomes[nome], pico, repetido }));
-  return { linhas: colecao(linhas), paredes: colecao(paredes), buracos: colecao(buracos) };
+  return { linhas: colecao(linhas), paredes: colecao(paredes) };
+}
+const pontosBuraco = (dados) => colecao(dados.buracos.map(([nome, pico, repetido, lon, lat]) => feicao("Point", [lon, lat], { nome: dados.nomes[nome], pico, repetido })));
+const VEL_LIVRE = 45, METROS_POR_KMH = 2.2;
+function prepararLentidao(dados, quando) {
+  const cor = (kmh) => dados.faixas.find(([limite]) => limite === null || kmh < limite)[1];
+  const linhas = [], paredes = [];
+  for (const [nome, mao2, plano, periodos] of dados.ruas) {
+    if (!periodos[quando]) continue;
+    const [kmh, conf] = periodos[quando], pts = [];
+    for (let i = 0; i < plano.length; i += 2) pts.push([plano[i], plano[i + 1]]);
+    const props = { nome: dados.nomes[nome], kmh, conf, mao2, cor: cor(kmh), h: 3 + Math.max(0, VEL_LIVRE - kmh) * METROS_POR_KMH };
+    linhas.push(feicao("LineString", pts, props));
+    paredes.push(feicao("Polygon", [parede(pts, mao2 ? 4 : 0, 5)], props));
+  }
+  return { linhas: colecao(linhas), paredes: colecao(paredes) };
 }
 
 // ---------- mapa ----------
@@ -164,8 +199,8 @@ mapa.once("idle", () => document.querySelector(".maplibregl-ctrl-attrib")?.class
 const folga = () => ({ top: 60, right: 0, left: 0, bottom: innerWidth < 700 ? el("painel").offsetHeight + 30 : 0 });
 const carregado = new Promise((ok) => mapa.once("style.load", ok));
 Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
-  const { linhas, paredes, buracos } = preparar(dados);
-  for (const [id, data] of Object.entries({ linhas, paredes, buracos })) mapa.addSource(id, { type: "geojson", data });
+  const tremor = preparar(dados);
+  for (const [id, data] of Object.entries({ ...tremor, buracos: pontosBuraco(dados) })) mapa.addSource(id, { type: "geojson", data });
   mapa.addLayer({ id: "linhas", type: "line", source: "linhas", paint: { "line-color": ["get", "cor"],
     "line-opacity": ["match", ["get", "conf"], 0, 0.6, 1, 0.85, 1],
     "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 3, 18, 8],
@@ -177,9 +212,8 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
   mapa.addLayer({ id: "buracos", type: "circle", source: "buracos", paint: { "circle-color": "#22d3ee", "circle-stroke-color": "#fff",
     "circle-stroke-width": ["case", ["==", ["get", "repetido"], 1], 2, 0], "circle-opacity": ["case", ["==", ["get", "repetido"], 1], 1, 0.6],
     "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 4, 18, 9] } });
-  el("escala").replaceChildren(...dados.faixas.map(([, cor]) => { const i = document.createElement("i"); i.style.background = cor; return i; }));
-  const km = dados.ruas.length * 0.05;
-  el("resumo").textContent = `${num(km, 0)} km de ruas medidos até agora, contando cada sentido`;
+  mostrar(tremor, dados.faixas, "km de ruas medidos até agora, contando cada sentido");
+  ligarModos(tremor, dados.faixas);
   el("so-repetidos").addEventListener("change", (e) => {
     const so = e.target.checked;
     mapa.setFilter("linhas", so ? [">=", ["get", "conf"], 1] : null);
@@ -188,6 +222,50 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
   });
   ligarCliques();
 }).catch((erro) => { console.error(erro); el("resumo").textContent = ""; avisar("Não consegui carregar as ruas medidas. Recarregue a página."); });
+
+// ---------- tremor ou lentidão ----------
+function mostrar({ linhas, paredes }, faixas, resumo) {
+  mapa.getSource("linhas").setData(linhas);
+  mapa.getSource("paredes").setData(paredes);
+  el("escala").replaceChildren(...faixas.map(([, cor]) => { const i = document.createElement("i"); i.style.background = cor; return i; }));
+  el("resumo").textContent = `${num(linhas.features.length * 0.05, 0)} ${resumo}`;
+}
+function ligarModos(tremor, faixasTremor) {
+  let lentidao = null;
+  const escolhido = () => document.querySelector("#modo input:checked").value;
+  async function trocar() {
+    const modo = escolhido(), lento = modo === "lentidao";
+    if (lento) {
+      el("resumo").textContent = "Carregando a lentidão…";
+      try {
+        const dados = await (lentidao ??= baixar("lentidao.json"));
+        if (!el("quando").options.length) el("quando").replaceChildren(...dados.periodos.map((nome, i) => {
+          const opcao = new Option(nome, i);
+          opcao.disabled = !dados.ruas.some((r) => r[3][i]);
+          if (opcao.disabled) opcao.text += " (sem dados ainda)";
+          return opcao;
+        }));
+        if (escolhido() !== modo) return;  // a pessoa já voltou para o tremor
+        mostrar(prepararLentidao(dados, Number(el("quando").value)), dados.faixas, "km de ruas medidos neste horário, contando cada sentido");
+      } catch (erro) {
+        console.error(erro);
+        lentidao = null;
+        document.querySelector("#modo input[value=tremor]").checked = true;
+        avisar("Não consegui carregar a lentidão. Confira a internet e tente de novo.");
+        return trocar();
+      }
+    } else mostrar(tremor, faixasTremor, "km de ruas medidos até agora, contando cada sentido");
+    el("titulo").textContent = lento ? "Mapa de lentidão de BH" : "Mapa de tremores de BH";
+    el("ponta1").textContent = lento ? "quase parado" : "rua lisa";
+    el("ponta2").textContent = lento ? "livre" : "sacode muito";
+    el("quando").hidden = el("ler-lentidao").hidden = !lento;
+    el("ler-tremor").hidden = lento;
+    mapa.setLayoutProperty("buracos", "visibility", lento ? "none" : "visible");
+    document.querySelector(".maplibregl-popup")?.remove();
+  }
+  el("modo").addEventListener("change", trocar);
+  el("quando").addEventListener("change", trocar);
+}
 el("alternar").addEventListener("click", () => {
   const fechado = el("painel").classList.toggle("fechado");
   el("alternar").textContent = fechado ? "Legenda" : "Esconder";
@@ -199,13 +277,15 @@ el("relevo").addEventListener("change", (e) => mapa.setTerrain(e.target.checked 
 const PASSAGENS = ["medido uma vez só, pode mudar", "medido 2 ou 3 vezes", "medido 4 vezes ou mais"];
 const nivel = (p) => (p.rms < 0.4 ? "Rua lisa" : p.rms < 0.6 ? "Treme o normal" : p.rms < 0.85 ? "Treme acima do normal" : "Sacode muito");
 const textoRua = (p) => `${p.nome}\n${nivel(p)} (${num(p.rms, 2)} m/s²)\n${PASSAGENS[p.conf]}`;
+const ritmo = (v) => (v < 10 ? "Quase parado" : v < 20 ? "Lento" : v < 30 ? "Devagar" : v < 45 ? "Andando bem" : "Livre");
+const textoLentidao = (p) => `${p.nome}\n${ritmo(p.kmh)}, ${num(p.kmh, 0)} km/h\n${el("quando").selectedOptions[0].text}\n${PASSAGENS[p.conf]}`;
 const textoBuraco = (p) => `${p.nome}\nBuraco isolado, posição aproximada\n${p.repetido ? "apareceu 2 vezes ou mais" : "apareceu uma vez"}`;
 function ligarCliques() {
   const layers = ["buracos", "parede2", "parede1", "parede0", "linhas"];
   const perto = ({ x, y }, r) => mapa.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
   mapa.on("click", (e) => {
     const f = mapa.queryRenderedFeatures(e.point, { layers })[0] ?? perto(e.point, 10)[0];  // folga para o dedo
-    if (f) new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setText(f.layer.id === "buracos" ? textoBuraco(f.properties) : textoRua(f.properties)).addTo(mapa);
+    if (f) new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setText(f.layer.id === "buracos" ? textoBuraco(f.properties) : "kmh" in f.properties ? textoLentidao(f.properties) : textoRua(f.properties)).addTo(mapa);
   });
 }
 

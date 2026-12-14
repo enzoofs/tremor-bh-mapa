@@ -6,8 +6,10 @@ um CSV por dia, no mesmo formato dos arquivos do celular. Dispensa cabo e reinst
 Uso: python3 -I meus_dados.py     baixa tudo para meus/ruas/
 Chave secreta do Supabase (só no PC): ~/.segredos/na-regua-supabase.txt
 """
+import gzip
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
@@ -22,15 +24,18 @@ CAMPOS = "inicio,fim,lat0,lon0,lat1,lon1,metros,kmh,amostras,rms,p95,pico,giro_g
 BH = timezone(timedelta(hours=-3))
 
 
-def baixar():
+def baixar(tipo="tremor", dias=None):
+    """Linhas do banco, uma por minuto. [dias] limita aos mais recentes."""
+    desde = f"&t=gte.{int((time.time() - dias * 86_400) * 1000)}" if dias else ""
     if not CHAVE.exists():
         sys.exit(f"falta a chave secreta em {CHAVE}")
     chave, minutos = CHAVE.read_text().strip(), []
     while True:
-        url = f"{URL}/rest/v1/lab_dados?select=t,dados&tipo=eq.tremor&order=t,id&limit={PAGINA}&offset={len(minutos)}"
+        url = f"{URL}/rest/v1/lab_dados?select=t,dados&tipo=eq.{tipo}{desde}&order=t,id&limit={PAGINA}&offset={len(minutos)}"
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"apikey": chave}), timeout=60) as r:
-                pagina = json.load(r)
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"apikey": chave, "Accept-Encoding": "gzip"}), timeout=60) as r:
+                corpo = r.read()
+                pagina = json.loads(gzip.decompress(corpo) if r.headers.get("Content-Encoding") == "gzip" else corpo)
         except urllib.error.HTTPError as erro:
             sys.exit(f"Supabase recusou: HTTP {erro.code} {erro.read()[:200]!r}")
         minutos += pagina

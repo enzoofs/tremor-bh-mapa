@@ -37,6 +37,15 @@ def test_para_se_o_mapa_encolher_muito():
     robo.conferir(site(95), site(100), LONGE)  # voluntário pode apagar os dados dele
 
 
+def test_confere_tambem_a_lentidao():
+    lento = {"ruas": [[0, 1, [LON, LAT, LON, LAT - 0.0004], [[12.0, 0]]]] * 100}
+    robo.conferir(lento, None, LONGE)  # primeira vez: ainda não há nada no ar
+    with pytest.raises(SystemExit, match="área privada"):
+        robo.conferir(lento, None, zona_em(LAT, LON))
+    with pytest.raises(SystemExit, match="encolheu"):
+        robo.conferir({"ruas": lento["ruas"][:50]}, lento, LONGE)
+
+
 def test_para_sem_area_privada_configurada():
     with pytest.raises(SystemExit, match="área privada"):
         robo.conferir(site(100), site(100), [])

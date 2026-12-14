@@ -126,7 +126,8 @@ class Malha:
         unica = mao in ("yes", "1", "true", "-1") or tags.get("junction") == "roundabout"
         for linha in dividir(pts):
             p = len(self.pedacos)
-            self.pedacos.append({"nome": tags.get("name") or tags.get("ref") or "rua sem nome", "pts": linha, "unica": unica})
+            self.pedacos.append({"nome": tags.get("name") or tags.get("ref") or "rua sem nome", "pts": linha, "unica": unica,
+                                 "tipo": tags.get("highway", "")})
             for a, b in zip(linha, linha[1:]):
                 if math.dist(a, b) > 0:
                     self._indexar((*a, *b, rumo(a, b), p, (1,) if unica else (1, -1)))

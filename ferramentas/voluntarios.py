@@ -42,20 +42,27 @@ HORA_MS = 3_600_000
 
 
 # ---------- baixar ----------
-def baixar():
+def baixar_tabela(tabela):
     if not CHAVE.exists():
         sys.exit(f"falta a chave secreta em {CHAVE}")
     chave, lotes = CHAVE.read_text().strip(), []
     while True:
-        url = f"{URL}/rest/v1/medicoes?select=*&order=lote&limit={PAGINA}&offset={len(lotes)}"
+        url = f"{URL}/rest/v1/{tabela}?select=*&order=lote&limit={PAGINA}&offset={len(lotes)}"
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"apikey": chave}), timeout=60) as r:
                 pagina = json.load(r)
         except urllib.error.HTTPError as erro:
+            if erro.code == 404:
+                print(f"a tabela {tabela} ainda não existe no banco")
+                return []
             sys.exit(f"Supabase recusou: HTTP {erro.code} {erro.read()[:200]!r}")
         lotes += pagina
         if len(pagina) < PAGINA:
-            break
+            return lotes
+
+
+def baixar():
+    lotes = baixar_tabela("medicoes")
     ARQUIVO.parent.mkdir(exist_ok=True)
     # sobrescreve: quem apagou os dados no app some daqui também
     ARQUIVO.write_text(json.dumps(lotes))
