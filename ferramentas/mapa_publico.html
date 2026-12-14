@@ -209,6 +209,7 @@ const SATELITE = { type: "raster", tileSize: 256, maxzoom: 19, attribution: "Ima
   tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] };
 const SEM_SATELITE = ["verde", "sombra", "agua", "ruas", "predios"];  // cobririam a foto
 const RELEVO = { source: "relevo", exaggeration: 1.4 };
+const ZOOM_ALTA = 13, ZOOM_BAIXA = 17, ENCOLHE = 0.4;  // a parede encolhe de perto para não tapar a rua
 const OPACIDADE = [0.5, 0.8, 1];
 const osm = (id, camada, type, extra) => ({ id, type, source: "osm", "source-layer": camada, ...extra });
 const mapa = new maplibregl.Map({
@@ -255,7 +256,7 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
   // a opacidade da parede não aceita valor por item, por isso uma camada por nível de confiança
   OPACIDADE.forEach((opacidade, conf) => mapa.addLayer({ id: `parede${conf}`, type: "fill-extrusion", source: "paredes", filter: ["==", ["get", "conf"], conf],
     paint: { "fill-extrusion-color": ["get", "cor"], "fill-extrusion-opacity": opacidade,
-      "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13, ["get", "h"], 17, ["*", 0.4, ["get", "h"]]] } }, "nomes"));
+      "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], ZOOM_ALTA, ["get", "h"], ZOOM_BAIXA, ["*", ENCOLHE, ["get", "h"]]] } }, "nomes"));
   mapa.addLayer({ id: "buracos", type: "circle", source: "buracos", paint: { "circle-color": "#22d3ee", "circle-stroke-color": "#fff",
     "circle-stroke-width": ["case", ["==", ["get", "repetido"], 1], 2, 0], "circle-opacity": ["case", ["==", ["get", "repetido"], 1], 1, 0.6],
     "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 4, 18, 9] } });
@@ -269,6 +270,7 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
   });
   mapa.addSource("bairro", { type: "geojson", data: colecao([]) });
   mapa.addLayer({ id: "bairro", type: "line", source: "bairro", paint: { "line-color": "#f4f4f5", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
+  mapa.addLayer(espiao);
   const abrirEm = ligarCliques(ligarBairros(dados));
   const abrirLink = async () => {
     const link = lerLink(location.hash);
@@ -289,6 +291,7 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
 function mostrar({ linhas, paredes }, faixas, resumo) {
   mapa.getSource("linhas").setData(linhas);
   mapa.getSource("paredes").setData(paredes);
+  paredesNaTela = paredes.features;
   el("escala").replaceChildren(...faixas.map(([, cor]) => { const i = document.createElement("i"); i.style.background = cor; return i; }));
   el("resumo").textContent = `${num(linhas.features.length * 0.05, 0)} ${resumo}`;
 }
@@ -417,11 +420,54 @@ function ligarBairros(dados) {
   };
 }
 const SEGURAR_MS = 500, FOLGA_DEDO_PX = 10;
+// O MapLibre procura a parede clicada como se o chão fosse plano, e em morro ele erra até metade dos cliques.
+// Aqui cada parede é projetada na tela como foi desenhada: em cima do terreno e com a altura dela.
+const DESNIVEL_M = 300, FOLGA_PX = 8;
+let matriz = null, paredesNaTela = [];
+const espiao = { id: "espiao", type: "custom", renderingMode: "3d", render: (_, a) => { matriz = [...a.defaultProjectionData.mainMatrix]; } };
+function paredeEm({ x, y }) {
+  if (!matriz) return null;
+  const { clientWidth: largura, clientHeight: alto } = mapa.getCanvas(), m = matriz;
+  const relevo = Boolean(mapa.getTerrain()), chaoMedio = relevo ? mapa.queryTerrainElevation(mapa.getCenter()) ?? 0 : 0;
+  const escala = 1 - (1 - ENCOLHE) * Math.min(1, Math.max(0, (mapa.getZoom() - ZOOM_ALTA) / (ZOOM_BAIXA - ZOOM_ALTA)));
+  const projetar = (ponto, altitude) => {
+    const c = maplibregl.MercatorCoordinate.fromLngLat(ponto, altitude), em = (l) => m[l] * c.x + m[l + 4] * c.y + m[l + 8] * c.z + m[l + 12], w = em(3);
+    return w > 0 ? [(em(0) / w + 1) / 2 * largura, (1 - em(1) / w) / 2 * alto, w] : null;
+  };
+  const acerta = (...cantos) => dentro(x, y, [[...cantos, cantos[0]].flatMap((c) => [c[0], c[1]])]);
+  let melhor = null;
+  for (const f of paredesNaTela) {
+    if (f.properties.conf < 1 && el("so-repetidos").checked) continue;
+    const anel = f.geometry.coordinates[0], n = anel.length - 1;
+    // consultar o terreno é caro: antes descarta a parede que não chegaria perto do clique nem num morro 300 m acima ou abaixo
+    const baixo = projetar(anel[0], chaoMedio - DESNIVEL_M), alta = projetar(anel[0], chaoMedio + DESNIVEL_M), ponta = projetar(anel[n >> 1], chaoMedio - DESNIVEL_M);
+    if (!baixo && !alta) continue;
+    if (baixo && alta && ponta) {
+      const sobra = 10 + 2 * Math.hypot(baixo[0] - ponta[0], baixo[1] - ponta[1]);
+      if ([x, y].some((v, k) => v < Math.min(baixo[k], alta[k]) - sobra || v > Math.max(baixo[k], alta[k]) + sobra)) continue;
+    }
+    const meio = [0, 1].map((k) => anel.slice(0, n).reduce((t, p) => t + p[k], 0) / n);
+    const chao = relevo ? mapa.queryTerrainElevation(meio) ?? chaoMedio : 0;
+    const base = anel.map((p) => projetar(p, chao)), topo = anel.map((p) => projetar(p, chao + f.properties.h * escala));
+    if ([...base, ...topo].includes(null)) continue;
+    const longe = Math.min(...base.map((c) => c[2]));
+    if (melhor && longe >= melhor.longe) continue;  // a da frente cobre a de trás
+    if (acerta(...topo.slice(0, n)) || base.slice(0, n).some((c, i) => acerta(c, base[i + 1], topo[i + 1], topo[i]))) melhor = { longe, f };
+  }
+  return melhor && { layer: { id: "linhas" }, properties: melhor.f.properties };
+}
+function paredePerto({ x, y }) {
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const f = paredeEm({ x: x + dx * FOLGA_PX, y: y + dy * FOLGA_PX });
+    if (f) return f;
+  }
+}
 function ligarCliques(abrirBairro) {
   const layers = ["buracos", "parede2", "parede1", "parede0", "linhas"];
   const perto = ({ x, y }, r) => mapa.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
   const abrirEm = (lngLat, ponto = mapa.project(lngLat), semRua = fecharBalao) => {
-    const f = mapa.queryRenderedFeatures(ponto, { layers })[0] ?? perto(ponto, 10)[0];  // folga para o dedo
+    const solavanco = mapa.getLayoutProperty("buracos", "visibility") !== "none" && mapa.queryRenderedFeatures(ponto, { layers: ["buracos"] })[0];
+    const f = solavanco || (paredeEm(ponto) ?? perto(ponto, 10)[0] ?? paredePerto(ponto));  // folga para o dedo
     if (f) balao(lngLat, textoDe(f), abrirBairro);
     else semRua();
   };
