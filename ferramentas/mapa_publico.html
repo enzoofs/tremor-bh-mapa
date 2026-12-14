@@ -55,6 +55,8 @@
   .maplibregl-ctrl-attrib.maplibregl-compact-show { z-index: 3; }
   #aviso { display: none; position: absolute; z-index: 3; top: 72px; left: 10px; right: 10px; background: #7f1d1d; color: #fff; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
   .maplibregl-popup-content { background: #111214; color: #f4f4f5; font: 14px/1.5 system-ui, sans-serif; white-space: pre-line; padding: 12px 30px 12px 14px; border-radius: 8px; }
+  .compartilhar { display: block; width: 100%; min-height: 40px; margin-top: 10px; border: 1px solid #3f3f46; border-radius: 8px; background: #2a2b30; color: #f4f4f5; font: 14px system-ui, sans-serif; cursor: pointer; }
+  .compartilhar:focus-visible { outline: 2px solid #FF6A13; }
   .maplibregl-popup-tip { display: none; }
   .maplibregl-popup-close-button { color: #f4f4f5; font-size: 20px; padding: 2px 8px; }
 </style>
@@ -91,7 +93,8 @@
       <div id="ler-tremor">
       <p>Um celular parado dentro do carro mede o quanto cada pedaço de 50 m sacode. Quanto mais alta a parede, mais a rua treme. Toque numa rua para ver.</p>
       <p>Cor apagada é rua medida uma vez só. Só dá para confiar com 4 passagens ou mais no mesmo sentido.</p>
-      <p><span class="ponto"></span> Buraco isolado, com posição aproximada.</p>
+      <p>Rua de calçamento treme mais que asfalto mesmo sem defeito. O tipo de piso vem do cadastro da prefeitura, que é antigo.</p>
+      <p><span class="ponto"></span> Solavanco isolado, com posição aproximada. Pode ser buraco, tampa de bueiro ou remendo: o celular sente a pancada, mas não vê o que é.</p>
       </div>
       <label><input type="checkbox" id="so-repetidos"> Só ruas com 2 passagens ou mais</label>
       <label><input type="checkbox" id="relevo" checked> Relevo 3D</label>
@@ -113,6 +116,19 @@ async function baixar(arquivo) {
   return r.json();
 }
 
+// ---------- link para uma rua: fica depois do "#", então não vai para o servidor ----------
+// <link>
+const fazerLink = ({ lat, lon, modo, quando }) => `#${modo}/${lat.toFixed(5)}/${lon.toFixed(5)}${modo === "lentidao" ? `/${quando}` : ""}`;
+function lerLink(texto) {
+  const achado = /^#(?:(tremor)|(lentidao)(?=(?:\/[^/]+){3}$))\/(-?\d+\.\d+)\/(-?\d+\.\d+)(?:\/(\d))?$/.exec(texto);
+  if (!achado) return null;
+  const [, tremor, lentidao, lat, lon, quando] = achado;
+  if (tremor && quando !== undefined) return null;
+  const noMapa = lat > -20.25 && lat < -19.45 && lon > -44.35 && lon < -43.6;  // BH e vizinhas
+  return noMapa ? { modo: tremor ?? lentidao, lat: Number(lat), lon: Number(lon), quando: quando === undefined ? null : Number(quando) } : null;
+}
+// </link>
+
 // ---------- paredes: calculadas aqui para o arquivo de dados ficar pequeno ----------
 const M_LAT = 111195, M_LON = M_LAT * Math.cos(19.92 * Math.PI / 180);
 const PISO_TREMOR = 0.3, METROS_POR_TREMOR = 90;  // escala visual, não é medida física
@@ -132,10 +148,10 @@ const feicao = (type, coordinates, properties) => ({ type: "Feature", geometry: 
 function preparar(dados) {
   const cor = (rms) => dados.faixas.find(([limite]) => limite === null || rms < limite)[1];
   const linhas = [], paredes = [];
-  for (const [nome, rms, conf, mao2, plano] of dados.ruas) {
+  for (const [nome, rms, conf, mao2, plano, calcamento] of dados.ruas) {
     const pts = [];
     for (let i = 0; i < plano.length; i += 2) pts.push([plano[i], plano[i + 1]]);
-    const props = { nome: dados.nomes[nome], rms, conf, mao2, cor: cor(rms), ruim: rms >= dados.ruim,
+    const props = { nome: dados.nomes[nome], rms, conf, mao2, calcamento, cor: cor(rms), ruim: rms >= dados.ruim,
       h: 3 + Math.max(0, rms - PISO_TREMOR) * METROS_POR_TREMOR };
     linhas.push(feicao("LineString", pts, props));
     paredes.push(feicao("Polygon", [parede(pts, mao2 ? 4 : 0, 5)], props));
@@ -161,7 +177,7 @@ function prepararLentidao(dados, quando) {
 // ---------- mapa ----------
 const ELEVACAO = { type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 14,
   tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
-  attribution: "Relevo: Mapzen/AWS | Endereços: IBGE, Censo 2022" };
+  attribution: "Relevo: Mapzen/AWS | Endereços: IBGE, Censo 2022 | Piso: PBH/BHMap" };
 const RELEVO = { source: "relevo", exaggeration: 1.4 };
 const OPACIDADE = [0.5, 0.8, 1];
 const osm = (id, camada, type, extra) => ({ id, type, source: "osm", "source-layer": camada, ...extra });
@@ -213,14 +229,27 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
     "circle-stroke-width": ["case", ["==", ["get", "repetido"], 1], 2, 0], "circle-opacity": ["case", ["==", ["get", "repetido"], 1], 1, 0.6],
     "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 4, 18, 9] } });
   mostrar(tremor, dados.faixas, "km de ruas medidos até agora, contando cada sentido");
-  ligarModos(tremor, dados.faixas);
+  const trocar = ligarModos(tremor, dados.faixas);
   el("so-repetidos").addEventListener("change", (e) => {
     const so = e.target.checked;
     mapa.setFilter("linhas", so ? [">=", ["get", "conf"], 1] : null);
     mapa.setFilter("parede0", ["==", ["get", "conf"], so ? -1 : 0]);
     mapa.setFilter("buracos", so ? ["==", ["get", "repetido"], 1] : null);
   });
-  ligarCliques();
+  const abrirEm = ligarCliques();
+  const abrirLink = async () => {
+    const link = lerLink(location.hash);
+    if (!link) return;
+    document.querySelector(`#modo input[value=${link.modo}]`).checked = true;
+    await trocar();
+    const opcao = el("quando").options[link.quando];
+    if (link.modo === "lentidao" && opcao && !opcao.disabled) { el("quando").value = link.quando; await trocar(); }
+    if (innerWidth < 700 && !el("painel").classList.contains("fechado")) el("alternar").click();  // abre espaço para o balão
+    mapa.jumpTo({ center: [link.lon, link.lat], zoom: 16.5, pitch: 40, padding: folga() });
+    mapa.once("idle", () => abrirEm(new maplibregl.LngLat(link.lon, link.lat)));
+  };
+  window.addEventListener("hashchange", abrirLink);
+  return abrirLink();
 }).catch((erro) => { console.error(erro); el("resumo").textContent = ""; avisar("Não consegui carregar as ruas medidas. Recarregue a página."); });
 
 // ---------- tremor ou lentidão ----------
@@ -265,6 +294,7 @@ function ligarModos(tremor, faixasTremor) {
   }
   el("modo").addEventListener("change", trocar);
   el("quando").addEventListener("change", trocar);
+  return trocar;
 }
 el("alternar").addEventListener("click", () => {
   const fechado = el("painel").classList.toggle("fechado");
@@ -276,17 +306,46 @@ el("relevo").addEventListener("change", (e) => mapa.setTerrain(e.target.checked 
 // ---------- toque numa rua ----------
 const PASSAGENS = ["medido uma vez só, pode mudar", "medido 2 ou 3 vezes", "medido 4 vezes ou mais"];
 const nivel = (p) => (p.rms < 0.4 ? "Rua lisa" : p.rms < 0.6 ? "Treme o normal" : p.rms < 0.85 ? "Treme acima do normal" : "Sacode muito");
-const textoRua = (p) => `${p.nome}\n${nivel(p)} (${num(p.rms, 2)} m/s²)\n${PASSAGENS[p.conf]}`;
+// o cadastro da prefeitura é antigo: em rua lisa, o mais provável é que já tenha sido asfaltada
+const avisoPiso = (p) => (p.calcamento && p.rms >= 0.6 ? "\nÉ de calçamento no cadastro da prefeitura: treme mais que asfalto mesmo sem defeito" : "");
+const textoRua = (p) => `${p.nome}\n${nivel(p)} (${num(p.rms, 2)} m/s²)\n${PASSAGENS[p.conf]}${avisoPiso(p)}`;
 const ritmo = (v) => (v < 10 ? "Quase parado" : v < 20 ? "Lento" : v < 30 ? "Devagar" : v < 45 ? "Andando bem" : "Livre");
 const textoLentidao = (p) => `${p.nome}\n${ritmo(p.kmh)}, ${num(p.kmh, 0)} km/h\n${el("quando").selectedOptions[0].text}\n${PASSAGENS[p.conf]}`;
-const textoBuraco = (p) => `${p.nome}\nBuraco isolado, posição aproximada\n${p.repetido ? "apareceu 2 vezes ou mais" : "apareceu uma vez"}`;
+const textoBuraco = (p) => `${p.nome}\nSolavanco isolado, posição aproximada\nPode ser buraco, bueiro ou remendo\n${p.repetido ? "apareceu 2 vezes ou mais" : "apareceu uma vez"}`;
+const textoDe = (f) => (f.layer.id === "buracos" ? textoBuraco : "kmh" in f.properties ? textoLentidao : textoRua)(f.properties);
+async function compartilhar(lngLat, texto, botao) {
+  const modo = document.querySelector("#modo input:checked").value;
+  const url = location.origin + location.pathname + fazerLink({ lat: lngLat.lat, lon: lngLat.lng, modo, quando: el("quando").value });
+  const [rua, nota] = texto.split("\n");
+  try {
+    if (navigator.share) return await navigator.share({ title: document.title, text: `${rua}: ${nota}`, url });
+    await navigator.clipboard.writeText(url);
+    botao.textContent = "Link copiado";
+  } catch (erro) {
+    if (erro.name === "AbortError") return;  // a pessoa fechou a tela de compartilhar
+    console.error(erro);
+    prompt("Copie o link:", url);  // navegador de dentro de outros apps costuma bloquear os dois jeitos acima
+  }
+}
+function balao(lngLat, texto) {
+  const caixa = document.createElement("div"), botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "compartilhar";
+  botao.textContent = "Compartilhar esta rua";
+  botao.addEventListener("click", () => compartilhar(lngLat, texto, botao));
+  caixa.append(texto, botao);
+  document.querySelector(".maplibregl-popup")?.remove();
+  new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(lngLat).setDOMContent(caixa).addTo(mapa);
+}
 function ligarCliques() {
   const layers = ["buracos", "parede2", "parede1", "parede0", "linhas"];
   const perto = ({ x, y }, r) => mapa.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
-  mapa.on("click", (e) => {
-    const f = mapa.queryRenderedFeatures(e.point, { layers })[0] ?? perto(e.point, 10)[0];  // folga para o dedo
-    if (f) new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setText(f.layer.id === "buracos" ? textoBuraco(f.properties) : "kmh" in f.properties ? textoLentidao(f.properties) : textoRua(f.properties)).addTo(mapa);
-  });
+  const abrirEm = (lngLat, ponto = mapa.project(lngLat)) => {
+    const f = mapa.queryRenderedFeatures(ponto, { layers })[0] ?? perto(ponto, 10)[0];  // folga para o dedo
+    if (f) balao(lngLat, textoDe(f));
+  };
+  mapa.on("click", (e) => abrirEm(e.lngLat, e.point));
+  return abrirEm;
 }
 
 // ---------- busca: o que a pessoa digita não sai do aparelho ----------

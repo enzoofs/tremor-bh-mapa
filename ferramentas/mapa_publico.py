@@ -31,6 +31,7 @@ import geo_bh  # noqa: E402
 import lentidao  # noqa: E402
 import mapa_tremor_3d as m  # noqa: E402
 import meus_dados  # noqa: E402
+import pisos  # noqa: E402
 import voluntarios  # noqa: E402
 from privacidade import toca_zona  # noqa: E402
 
@@ -43,7 +44,7 @@ APK = APP / "build" / "outputs" / "apk" / "release"
 RAIO_PADRAO_M = 1000
 DESLOCA_M = (300, 600)  # o centro da área apagada não pode ser o lugar escondido
 
-CAMPOS_RUA = ("nome", "rms", "conf", "mao2", "pontos")       # nome = posição na lista de nomes
+CAMPOS_RUA = ("nome", "rms", "conf", "mao2", "pontos", "calcamento")  # nome = posição na lista de nomes
 CAMPOS_BURACO = ("nome", "pico", "repetido", "lon", "lat")
 
 
@@ -74,14 +75,15 @@ def esconder(lat, lon, raio):
 
 
 # ---------- dados do site ----------
-def montar_publico(malha, trechos, zonas):
+def montar_publico(malha, trechos, zonas, piso=None):
     grupos = [q for q in m.agrupar(malha, trechos) if not toca_zona(malha.pedacos[q["pedaco"]]["pts"], zonas)]
     pontos = [b for b in m.buracos(malha, trechos) if not toca_zona([b["p"], b["p"]], zonas)]
     nomes = sorted({malha.pedacos[q["pedaco"]]["nome"] for q in grupos} | {b["nome"] for b in pontos})
     indice = {nome: i for i, nome in enumerate(nomes)}
     ruas = [[indice[malha.pedacos[q["pedaco"]]["nome"]], round(q["rms"], 2), m.confianca(q["passagens"]),
              0 if malha.pedacos[q["pedaco"]]["unica"] else 1,
-             [c for p in malha.pedacos[q["pedaco"]]["pts"][::q["sentido"]] for c in m.coord(p)]] for q in grupos]
+             [c for p in malha.pedacos[q["pedaco"]]["pts"][::q["sentido"]] for c in m.coord(p)],
+             int(piso is not None and piso.calcamento(malha.pedacos[q["pedaco"]]["pts"]))] for q in grupos]
     marcas = [[indice[b["nome"]], b["pico"], int(b["vezes"] >= 2), *m.coord(b["p"])] for b in pontos]
     return {
         "nomes": nomes,
@@ -144,7 +146,7 @@ def gerar_dados(pasta, zonas):
     trechos = trechos + extra["trechos"]
     print(f"voluntários: {extra['aceitos']} aparelho(s) no mapa, {extra['esperando']} esperando mais dados ou com medição estranha, {extra['motos']} de moto (fora do mapa)")
     tremor.tipos_defeito(trechos)
-    return montar_publico(malha, trechos, zonas)
+    return montar_publico(malha, trechos, zonas, pisos.ler())
 
 
 def texto_dados(dados):
