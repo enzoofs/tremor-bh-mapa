@@ -27,6 +27,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import analise_tremor as tremor  # noqa: E402
+import bairros  # noqa: E402
 import geo_bh  # noqa: E402
 import lentidao  # noqa: E402
 import mapa_tremor_3d as m  # noqa: E402
@@ -172,6 +173,7 @@ def main():
     shutil.copyfile(MODELO, site / "index.html")
     shutil.copyfile(m.BUSCA, site / "busca_endereco.js")
     shutil.copyfile(m.ENDERECOS, site / "enderecos.json")
+    bairros.gravar_no_site(site)
     publicar_app(site)
     print(f"site em {site}: {len(dados['ruas'])} pedaços de rua, {len(dados['buracos'])} buracos, {len(zonas)} área(s) apagada(s)")
 

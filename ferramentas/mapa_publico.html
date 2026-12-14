@@ -96,6 +96,7 @@
       <p>Rua de calçamento treme mais que asfalto mesmo sem defeito. O tipo de piso vem do cadastro da prefeitura, que é antigo.</p>
       <p><span class="ponto"></span> Solavanco isolado, com posição aproximada. Pode ser buraco, tampa de bueiro ou remendo: o celular sente a pancada, mas não vê o que é.</p>
       </div>
+      <p>Toque fora de uma rua medida para ver o resumo do bairro.</p>
       <label><input type="checkbox" id="so-repetidos"> Só ruas com 2 passagens ou mais</label>
       <label><input type="checkbox" id="relevo" checked> Relevo 3D</label>
       <p><small>Algumas áreas foram apagadas por privacidade. O mapa não mostra datas nem trajetos.</small></p>
@@ -128,6 +129,30 @@ function lerLink(texto) {
   return noMapa ? { modo: tremor ?? lentidao, lat: Number(lat), lon: Number(lon), quando: quando === undefined ? null : Number(quando) } : null;
 }
 // </link>
+
+// ---------- resumo do bairro: usa só o que já está público no mapa ----------
+// <bairro>
+const MIN_PEDACOS = 40, MIN_RUAS = 5;  // menos que 2 km ou uma avenida só não representa o bairro
+function dentro(lon, lat, aneis) {
+  let sim = false;
+  for (const a of aneis) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2)
+    if ((a[i + 1] > lat) !== (a[j + 1] > lat) && lon < (a[j] - a[i]) * (lat - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) sim = !sim;
+  return sim;
+}
+const mediana = (v) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
+const noBairro = (aneis, plano) => dentro((plano[0] + plano.at(-2)) / 2, (plano[1] + plano.at(-1)) / 2, aneis);
+const basta = (ruas) => ruas.length >= MIN_PEDACOS && new Set(ruas.map((r) => r[0])).size >= MIN_RUAS;
+function resumirBairro(aneis, dados, lentidao) {
+  const ruas = dados.ruas.filter((r) => noBairro(aneis, r[4]));
+  const lentas = lentidao.ruas.filter((r) => r[3][0] && noBairro(aneis, r[2]));
+  return {
+    km: ruas.length * 5 / 100,
+    rms: basta(ruas) ? mediana(ruas.map((r) => r[1])) : null,
+    ruins: basta(ruas) ? Math.round(100 * ruas.filter((r) => r[1] >= dados.ruim).length / ruas.length) : null,
+    kmh: basta(lentas) ? mediana(lentas.map((r) => r[3][0][0])) : null,
+  };
+}
+// </bairro>
 
 // ---------- paredes: calculadas aqui para o arquivo de dados ficar pequeno ----------
 const M_LAT = 111195, M_LON = M_LAT * Math.cos(19.92 * Math.PI / 180);
@@ -177,7 +202,7 @@ function prepararLentidao(dados, quando) {
 // ---------- mapa ----------
 const ELEVACAO = { type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 14,
   tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
-  attribution: "Relevo: Mapzen/AWS | Endereços: IBGE, Censo 2022 | Piso: PBH/BHMap" };
+  attribution: "Relevo: Mapzen/AWS | Endereços: IBGE, Censo 2022 | Piso e bairros: PBH/BHMap" };
 const RELEVO = { source: "relevo", exaggeration: 1.4 };
 const OPACIDADE = [0.5, 0.8, 1];
 const osm = (id, camada, type, extra) => ({ id, type, source: "osm", "source-layer": camada, ...extra });
@@ -236,7 +261,9 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
     mapa.setFilter("parede0", ["==", ["get", "conf"], so ? -1 : 0]);
     mapa.setFilter("buracos", so ? ["==", ["get", "repetido"], 1] : null);
   });
-  const abrirEm = ligarCliques();
+  mapa.addSource("bairro", { type: "geojson", data: colecao([]) });
+  mapa.addLayer({ id: "bairro", type: "line", source: "bairro", paint: { "line-color": "#f4f4f5", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
+  const abrirEm = ligarCliques(ligarBairros(dados));
   const abrirLink = async () => {
     const link = lerLink(location.hash);
     if (!link) return;
@@ -327,22 +354,62 @@ async function compartilhar(lngLat, texto, botao) {
     prompt("Copie o link:", url);  // navegador de dentro de outros apps costuma bloquear os dois jeitos acima
   }
 }
-function balao(lngLat, texto) {
+function balao(lngLat, texto, abrirBairro) {
   const caixa = document.createElement("div"), botao = document.createElement("button");
   botao.type = "button";
   botao.className = "compartilhar";
   botao.textContent = "Compartilhar esta rua";
   botao.addEventListener("click", () => compartilhar(lngLat, texto, botao));
-  caixa.append(texto, botao);
-  document.querySelector(".maplibregl-popup")?.remove();
-  new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(lngLat).setDOMContent(caixa).addTo(mapa);
+  const bairro = botao.cloneNode();
+  bairro.textContent = "Ver o bairro";
+  bairro.addEventListener("click", () => abrirBairro(lngLat));
+  caixa.append(texto, botao, bairro);
+  mostrarBalao(lngLat, caixa);
 }
-function ligarCliques() {
+function mostrarBalao(lngLat, caixa) {
+  document.querySelector(".maplibregl-popup")?.remove();
+  mapa.getSource("bairro").setData(colecao([]));
+  return new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(lngLat).setDOMContent(caixa).addTo(mapa);
+}
+const TREMOR_BAIRRO = { "Rua lisa": "Ruas lisas" };
+function textoBairro([nome, moradores, ivs], r, tremorBH) {
+  return [nome, moradores && `${num(moradores, 0)} moradores (Censo 2022)`, "",
+    r.km > 0 ? `${num(r.km, 1)} km medidos, contando cada sentido` : "Nenhuma rua medida ainda",
+    ...(r.rms === null ? [r.km > 0 && "Ainda é pouco para dizer se o bairro treme"] : [
+      `${TREMOR_BAIRRO[nivel(r)] ?? nivel(r)}: ${num(r.rms, 2)} m/s² (no mapa todo: ${num(tremorBH, 2)})`, `${r.ruins}% dos pedaços sacodem muito`]),
+    r.kmh !== null && `Velocidade típica: ${num(r.kmh, 0)} km/h`, "",
+    ivs && `Vulnerabilidade social (saúde, 2012): ${ivs[1]}% dos moradores em área de risco ${ivs[0].toLowerCase()}`,
+    r.km > 0 && "Vale para as ruas medidas, não para o bairro inteiro.",
+  ].filter((linha) => linha !== null && linha !== false && linha !== undefined).join("\n");
+}
+function ligarBairros(dados) {
+  const tremorBH = mediana(dados.ruas.map((r) => r[1]));
+  let pronto = null;
+  return async (lngLat) => {
+    try {
+      const [bairros, lentidao] = await (pronto ??= Promise.all([baixar("bairros.json"), baixar("lentidao.json")]));
+      const achado = bairros.find(([, , , aneis]) => dentro(lngLat.lng, lngLat.lat, aneis));
+      const caixa = document.createElement("div");
+      caixa.textContent = achado ? textoBairro(achado, resumirBairro(achado[3], dados, lentidao), tremorBH) : "Fora de BH: só tenho os bairros da capital.";
+      const popup = mostrarBalao(lngLat, caixa);
+      if (!achado) return;
+      const pares = (a) => Array.from({ length: a.length / 2 }, (_, i) => [a[2 * i], a[2 * i + 1]]);
+      mapa.getSource("bairro").setData(colecao([feicao("MultiLineString", achado[3].map(pares), {})]));
+      popup.on("close", () => mapa.getSource("bairro").setData(colecao([])));
+    } catch (erro) {
+      console.error(erro);
+      pronto = null;
+      avisar("Não consegui carregar os bairros. Confira a internet e tente de novo.");
+    }
+  };
+}
+function ligarCliques(abrirBairro) {
   const layers = ["buracos", "parede2", "parede1", "parede0", "linhas"];
   const perto = ({ x, y }, r) => mapa.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
   const abrirEm = (lngLat, ponto = mapa.project(lngLat)) => {
     const f = mapa.queryRenderedFeatures(ponto, { layers })[0] ?? perto(ponto, 10)[0];  // folga para o dedo
-    if (f) balao(lngLat, textoDe(f));
+    if (f) balao(lngLat, textoDe(f), abrirBairro);
+    else abrirBairro(lngLat);
   };
   mapa.on("click", (e) => abrirEm(e.lngLat, e.point));
   return abrirEm;
