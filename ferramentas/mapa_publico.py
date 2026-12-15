@@ -39,6 +39,7 @@ from privacidade import toca_zona  # noqa: E402
 ZONAS = AQUI.parent / "privacidade.json"  # nunca vai para a pasta do site
 MODELO = AQUI / "mapa_publico.html"
 BAIXAR = AQUI / "baixar.html"
+MARCA = AQUI / "marca"  # logo, ícones, fonte e a imagem da prévia do link
 APP = AQUI.parent.parent / "tremor-bh" / "app"
 TERMOS = APP / "src" / "main" / "assets" / "termos.json"  # os mesmos que o app mostra
 APK = APP / "build" / "outputs" / "apk" / "release"
@@ -172,6 +173,8 @@ def main():
     (site / "lentidao.json").write_text(texto_dados(gerar_lentidao(zonas)))
     shutil.copyfile(MODELO, site / "index.html")
     shutil.copyfile(m.BUSCA, site / "busca_endereco.js")
+    for arquivo in MARCA.iterdir():
+        shutil.copyfile(arquivo, site / arquivo.name)
     shutil.copyfile(m.ENDERECOS, site / "enderecos.json")
     bairros.gravar_no_site(site)
     publicar_app(site)

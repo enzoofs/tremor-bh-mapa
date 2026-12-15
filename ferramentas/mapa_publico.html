@@ -3,63 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mapa de tremores de BH</title>
-<meta name="description" content="Quanto cada rua de Belo Horizonte sacode o carro, medido com um celular.">
-<meta property="og:title" content="Mapa de tremores de BH">
-<meta property="og:description" content="Quanto cada rua de Belo Horizonte sacode o carro, medido com um celular.">
-<meta name="theme-color" content="#111214">
-<link rel="icon" href="data:,">
+<title>Tremor BH: quanto a sua rua sacode</title>
+<meta name="description" content="Mapa de quanto cada rua de Belo Horizonte sacode o carro, medido com celular por quem dirige.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Tremor BH">
+<meta property="og:url" content="https://tremor-bh.vercel.app/">
+<meta property="og:title" content="Quanto a sua rua sacode?">
+<meta property="og:description" content="Mapa do tremor das ruas de BH, medido com celular por quem dirige. Procure a sua rua.">
+<meta property="og:image" content="https://tremor-bh.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mapa 3D de Belo Horizonte com as ruas coloridas de verde a rosa conforme o tremor">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0B0C10">
+<link rel="icon" href="simbolo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <style>
-  html, body, #mapa { margin: 0; height: 100%; background: #111214; font-family: system-ui, sans-serif; }
-  #topo { position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top)); left: 10px; width: min(330px, calc(100% - 70px)); }
-  #busca, #painel { background: #111214f2; color: #f4f4f5; border-radius: 10px; }
-  #busca input { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 2px solid #3f3f46; border-radius: 10px; background: none; color: #f4f4f5; font: 16px system-ui, sans-serif; }
-  #busca input:focus { outline: none; border-color: #FF6A13; }
-  #busca input::placeholder { color: #a1a1aa; }
+  /* Marca: Overpass (a fonte das placas de estrada), laranja de placa e a escala de cores do próprio mapa */
+  @font-face { font-family: Overpass; src: url(overpass.woff2) format("woff2"); font-weight: 500 900; font-display: swap; }
+  :root { --fundo: #0B0C10; --vidro: rgba(13, 15, 20, 0.93); --linha: rgba(255, 255, 255, 0.09); --campo: rgba(255, 255, 255, 0.06);
+          --texto: #F4F4F5; --suave: #A3A8B5; --laranja: #FF6A13; --sombra: 0 14px 40px rgba(0, 0, 0, 0.5); --letra: Overpass, system-ui, sans-serif; }
+  html, body, #mapa { margin: 0; height: 100%; background: var(--fundo); font-family: var(--letra); }
+  button, input, select { font-family: var(--letra); }
+  #topo { position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); left: 12px; width: min(340px, calc(100% - 72px)); }
+  #busca, #painel { background: var(--vidro); color: var(--texto); border: 1px solid var(--linha); border-radius: 14px; box-shadow: var(--sombra); }
+  #busca input { width: 100%; box-sizing: border-box; padding: 13px 14px 13px 42px; border: 0; border-radius: 14px; color: var(--texto); font-size: 16px; font-weight: 500;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A3A8B5' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 4.5 4.5'/%3E%3C/svg%3E") 14px 50%/19px no-repeat; }
+  #busca:focus-within { border-color: var(--laranja); }
+  #busca input:focus { outline: none; }
+  #busca input::placeholder { color: var(--suave); }
   #resultados { max-height: 45vh; overflow: auto; }
-  #resultados button { display: block; width: 100%; padding: 10px 14px; border: 0; background: none; color: #f4f4f5; font: 15px/1.35 system-ui, sans-serif; text-align: left; cursor: pointer; }
-  #resultados button:hover, #resultados button:focus-visible { background: #2a2b30; outline: none; }
+  #resultados:not(:empty) { border-top: 1px solid var(--linha); padding: 4px 0; }
+  #resultados button { display: block; width: 100%; padding: 10px 14px; border: 0; background: none; color: var(--texto); font-size: 15px; line-height: 1.35; text-align: left; cursor: pointer; }
+  #resultados button:hover, #resultados button:focus-visible { background: var(--campo); outline: none; }
   #resultados p { margin: 0; padding: 10px 14px; }
   #legenda > small { display: block; }
-  small, #resultados p { color: #a1a1aa; font-size: 13px; }
+  small, #resultados p { color: var(--suave); font-size: 13px; }
   #resultados small { display: block; }
-  #painel { position: absolute; z-index: 1; left: 10px; bottom: calc(44px + env(safe-area-inset-bottom)); width: min(330px, calc(100% - 20px)); box-sizing: border-box; padding: 14px; font-size: 14px; line-height: 1.45; }
-  h1 { margin: 0 0 2px; font-size: 18px; }
-  #modo { display: flex; gap: 4px; margin: 12px 0 0; padding: 4px; border: 0; border-radius: 10px; background: #2a2b30; }
+  #painel { position: absolute; z-index: 1; left: 12px; bottom: calc(44px + env(safe-area-inset-bottom)); width: min(340px, calc(100% - 24px)); box-sizing: border-box; padding: 14px 16px 16px; font-size: 14px; line-height: 1.45; }
+  #cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 12px; }
+  #marca { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 19px; letter-spacing: -0.01em; white-space: nowrap; }
+  #marca img { width: 30px; height: 30px; }
+  #marca b { padding: 2px 6px 0; border-radius: 5px; background: var(--laranja); color: var(--fundo); font-size: 15px; line-height: 1.2; }
+  h1 { margin: 0 0 4px; font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; }
+  #modo { display: flex; gap: 4px; margin: 14px 0 0; padding: 4px; border: 0; border-radius: 11px; background: var(--campo); }
   #modo label { flex: 1; padding: 0; text-align: center; }
   #modo input { position: absolute; opacity: 0; pointer-events: none; }
-  #modo span { display: block; padding: 9px 0; border-radius: 7px; }
-  #modo input:checked + span { background: #f4f4f5; color: #111214; font-weight: 700; }
-  #modo input:focus-visible + span { outline: 2px solid #FF6A13; outline-offset: 1px; }
-  #quando { width: 100%; min-height: 44px; margin-top: 8px; padding: 0 10px; border: 1px solid #3f3f46; border-radius: 8px; background: #2a2b30; color: #f4f4f5; font: 16px system-ui, sans-serif; }
-  #quando:focus-visible { outline: 2px solid #FF6A13; }
+  #modo span { display: block; padding: 9px 0 7px; border-radius: 8px; font-weight: 700; color: var(--suave); transition: background 0.15s, color 0.15s; }
+  #modo input:checked + span { background: var(--texto); color: var(--fundo); }
+  #modo input:focus-visible + span { outline: 2px solid var(--laranja); outline-offset: 1px; }
+  #quando { width: 100%; min-height: 44px; margin-top: 8px; padding: 0 10px; border: 1px solid var(--linha); border-radius: 10px; background: var(--campo); color: var(--texto); font-size: 16px; }
+  #quando option { background: var(--fundo); }
+  #quando:focus-visible { outline: 2px solid var(--laranja); }
   [hidden] { display: none !important; }
-  #escala { display: flex; gap: 3px; margin: 10px 0 4px; }
-  #escala i { flex: 1; height: 10px; border-radius: 3px; }
+  #escala { display: flex; gap: 3px; margin: 12px 0 5px; }
+  #escala i { flex: 1; height: 8px; border-radius: 4px; }
   #pontas { display: flex; justify-content: space-between; }
-  details { margin: 10px 0 0; }
-  summary { cursor: pointer; padding: 4px 0; }
-  #mais { max-height: 34vh; overflow: auto; }
+  details { margin: 10px 0 0; border-top: 1px solid var(--linha); }
+  summary { cursor: pointer; padding: 10px 0 2px; font-weight: 700; }
+  #mais { max-height: 34vh; overflow: auto; color: #D4D7DE; }
   #mais p { margin: 6px 0; }
   label { display: block; padding: 5px 0; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--laranja); width: 16px; height: 16px; vertical-align: -3px; margin: 0 6px 0 0; }
   #ver-satelite { padding: 10px 0 2px; }
   .ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #22d3ee; border: 2px solid #fff; vertical-align: -1px; }
-  #ajudar { display: block; margin-top: 12px; padding: 12px; border-radius: 8px; background: #FF6A13; color: #111214; font-weight: 700; text-align: center; text-decoration: none; }
-  #alternar { float: right; margin: -4px -4px 0 8px; min-height: 40px; padding: 0 12px; border: 1px solid #3f3f46; border-radius: 8px; background: #2a2b30; color: #f4f4f5; font: 14px system-ui, sans-serif; cursor: pointer; }
-  #painel.fechado { display: flex; gap: 8px; width: auto; padding: 8px; }
+  #ajudar { display: block; margin-top: 14px; padding: 13px 12px 11px; border-radius: 11px; background: var(--laranja); color: var(--fundo); font-weight: 800; font-size: 15px; text-align: center; text-decoration: none; transition: filter 0.15s; }
+  #ajudar:hover { filter: brightness(1.08); }
+  #alternar { min-height: 36px; padding: 2px 12px 0; border: 1px solid var(--linha); border-radius: 9px; background: var(--campo); color: var(--texto); font-size: 14px; font-weight: 700; cursor: pointer; }
+  #painel.fechado { display: flex; align-items: center; gap: 8px; width: auto; padding: 8px; }
+  #painel.fechado #cabeca { margin: 0; gap: 8px; }
+  #painel.fechado #marca { display: none; }
   #painel.fechado #legenda { display: none; }
-  #painel.fechado #alternar { float: none; margin: 0; }
-  #painel.fechado #ajudar { margin: 0; padding: 0 14px; line-height: 40px; }
+  #painel.fechado #ajudar { margin: 0; padding: 11px 14px 9px; font-size: 14px; white-space: nowrap; }
   #alternar:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .maplibregl-ctrl-group { background: var(--vidro); border: 1px solid var(--linha); border-radius: 12px; box-shadow: var(--sombra); overflow: hidden; }
+  .maplibregl-ctrl-group:not(:empty) { box-shadow: var(--sombra); }
+  .maplibregl-ctrl-group button + button { border-top: 1px solid var(--linha); }
+  .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(0.9); }
+  .maplibregl-ctrl-group button:not(:disabled):hover { background: var(--campo); }
   .maplibregl-ctrl-attrib.maplibregl-compact-show { z-index: 3; }
-  #aviso { display: none; position: absolute; z-index: 3; top: 72px; left: 10px; right: 10px; background: #7f1d1d; color: #fff; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
-  .maplibregl-popup-content { background: #111214; color: #f4f4f5; font: 14px/1.5 system-ui, sans-serif; white-space: pre-line; padding: 12px 30px 12px 14px; border-radius: 8px; }
-  .compartilhar { display: block; width: 100%; min-height: 40px; margin-top: 10px; border: 1px solid #3f3f46; border-radius: 8px; background: #2a2b30; color: #f4f4f5; font: 14px system-ui, sans-serif; cursor: pointer; }
-  .compartilhar:focus-visible { outline: 2px solid #FF6A13; }
+  #aviso { display: none; position: absolute; z-index: 3; top: 76px; left: 12px; right: 12px; background: #7f1d1d; color: #fff; padding: 11px 13px; border-radius: 12px; font-size: 14px; }
+  .maplibregl-popup-content { background: var(--vidro); color: var(--texto); font: 500 14px/1.5 var(--letra); white-space: pre-line; padding: 13px 32px 13px 15px; border: 1px solid var(--linha); border-radius: 13px; box-shadow: var(--sombra); }
+  .compartilhar { display: block; width: 100%; min-height: 40px; margin-top: 10px; border: 1px solid var(--linha); border-radius: 10px; background: var(--campo); color: var(--texto); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .compartilhar:hover { background: rgba(255, 255, 255, 0.1); }
+  .compartilhar:focus-visible { outline: 2px solid var(--laranja); }
   .maplibregl-popup-tip { display: none; }
-  .maplibregl-popup-close-button { color: #f4f4f5; font-size: 20px; padding: 2px 8px; }
+  .maplibregl-popup-close-button { color: var(--texto); font-size: 20px; padding: 2px 8px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
@@ -71,7 +105,10 @@
   </form>
 </div>
 <div id="painel">
-  <button id="alternar" type="button" aria-expanded="true" aria-controls="legenda">Esconder</button>
+  <div id="cabeca">
+    <div id="marca"><img src="linha.svg" alt="" width="30" height="30"><span>Tremor</span><b>BH</b></div>
+    <button id="alternar" type="button" aria-expanded="true" aria-controls="legenda">Esconder</button>
+  </div>
   <div id="legenda">
   <h1 id="titulo">Mapa de tremores de BH</h1>
   <small id="resumo">Carregando as ruas…</small>
@@ -219,21 +256,21 @@ const mapa = new maplibregl.Map({
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: { osm: { type: "vector", url: "https://tiles.openfreemap.org/planet" }, relevo: ELEVACAO, sombra: ELEVACAO, satelite: SATELITE },
-    sky: { "sky-color": "#1b2330", "horizon-color": "#2b3340", "fog-color": "#1b1d21", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.85 },
+    sky: { "sky-color": "#0f1522", "horizon-color": "#232a38", "fog-color": "#121419", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.85 },
     terrain: RELEVO,
     layers: [
-      { id: "fundo", type: "background", paint: { "background-color": "#1b1d21" } },
+      { id: "fundo", type: "background", paint: { "background-color": "#121419" } },
       { id: "satelite", type: "raster", source: "satelite", layout: { visibility: "none" }, paint: { "raster-brightness-max": 0.75 } },
       osm("verde", "landcover", "fill", { paint: { "fill-color": "#1f2a22" } }),
       { id: "sombra", type: "hillshade", source: "sombra", paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#000", "hillshade-highlight-color": "#3a3d44" } },
       osm("agua", "water", "fill", { paint: { "fill-color": "#16324a" } }),
-      osm("ruas", "transportation", "line", { paint: { "line-color": "#4b4e56", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 14, 1.5, 18, 8] } }),
-      osm("predios", "building", "fill-extrusion", { minzoom: 15, paint: { "fill-extrusion-color": "#3a3d44", "fill-extrusion-opacity": 0.6,
+      osm("ruas", "transportation", "line", { paint: { "line-color": "#3d414b", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 14, 1.5, 18, 8] } }),
+      osm("predios", "building", "fill-extrusion", { minzoom: 15, paint: { "fill-extrusion-color": "#2c3039", "fill-extrusion-opacity": 0.7,
         "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0] } }),
       osm("nomes", "transportation_name", "symbol", { minzoom: 13, layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12 },
-        paint: { "text-color": "#e4e4e7", "text-halo-color": "#111214", "text-halo-width": 1.4 } }),
+        paint: { "text-color": "#e4e4e7", "text-halo-color": "#0B0C10", "text-halo-width": 1.4 } }),
       osm("bairros", "place", "symbol", { maxzoom: 14, filter: ["match", ["get", "class"], ["city", "town", "suburb"], true, false],
-        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 13 }, paint: { "text-color": "#fff", "text-halo-color": "#111214", "text-halo-width": 1.6 } }),
+        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 13 }, paint: { "text-color": "#fff", "text-halo-color": "#0B0C10", "text-halo-width": 1.6 } }),
     ],
   },
 });

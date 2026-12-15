@@ -5,34 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tremor BH: baixe o app e ajude a medir</title>
 <meta name="description" content="App Android gratuito que mede o quanto cada rua de BH sacode o carro.">
-<meta name="theme-color" content="#111214">
-<link rel="icon" href="data:,">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Tremor BH">
+<meta property="og:title" content="Ajude a medir as ruas de BH">
+<meta property="og:description" content="App Android gratuito que mede o quanto cada rua de BH sacode o carro.">
+<meta property="og:image" content="https://tremor-bh.vercel.app/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0B0C10">
+<link rel="icon" href="simbolo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  body { margin: 0; background: #111214; color: #f4f4f5; font: 17px/1.5 system-ui, sans-serif; }
-  main { max-width: 620px; margin: 0 auto; padding: 24px 20px calc(40px + env(safe-area-inset-bottom)); }
-  h1 { margin: 20px 0 8px; font-size: 30px; line-height: 1.15; }
-  h2 { margin: 36px 0 8px; font-size: 22px; }
-  h3 { margin: 24px 0 6px; font-size: 18px; }
-  p { margin: 8px 0; }
-  ul, ol { margin: 0; padding-left: 22px; }
-  li { margin: 7px 0; }
-  li::marker { color: #FF6A13; }
+  @font-face { font-family: Overpass; src: url(overpass.woff2) format("woff2"); font-weight: 500 900; font-display: swap; }
+  :root { --fundo: #0B0C10; --cartao: #14161D; --linha: rgba(255, 255, 255, 0.09); --texto: #F4F4F5; --suave: #A3A8B5; --laranja: #FF6A13; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 500 17px/1.55 Overpass, system-ui, sans-serif; }
+  /* faixa com as cores do mapa no topo: a mesma escala do símbolo */
+  body::before { content: ""; display: block; height: 4px; background: linear-gradient(90deg, #16a34a, #a3e635, #f59e0b, #ef4444, #f0249b); }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 20px calc(48px + env(safe-area-inset-bottom)); }
+  nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .marca { display: flex; align-items: center; gap: 9px; color: var(--texto); font-weight: 900; font-size: 20px; letter-spacing: -0.01em; text-decoration: none; }
+  .marca img { width: 32px; height: 32px; }
+  .marca b { padding: 2px 6px 0; border-radius: 5px; background: var(--laranja); color: var(--fundo); font-size: 15px; line-height: 1.2; }
+  nav > a:last-child { color: var(--suave); font-size: 15px; font-weight: 700; text-decoration: none; }
+  nav > a:last-child:hover { color: var(--texto); }
+  h1 { margin: 48px 0 12px; font-size: clamp(34px, 8vw, 48px); font-weight: 900; line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
+  h2 { margin: 48px 0 14px; font-size: 26px; font-weight: 900; line-height: 1.15; letter-spacing: -0.01em; }
+  h3 { margin: 28px 0 8px; font-size: 18px; font-weight: 800; }
+  p { margin: 10px 0; }
+  main > p:first-of-type { color: #D4D7DE; font-size: 19px; }
+  ul { margin: 0; padding-left: 22px; }
+  li { margin: 8px 0; }
+  li::marker { color: var(--laranja); }
+  ol { list-style: none; counter-reset: passo; margin: 0; padding: 0; display: grid; gap: 10px; }
+  ol li { counter-increment: passo; position: relative; margin: 0; padding: 16px 16px 14px 60px; border: 1px solid var(--linha); border-radius: 14px; background: var(--cartao); }
+  ol li::before { content: counter(passo); position: absolute; left: 16px; top: 14px; width: 30px; height: 30px; border-radius: 9px; background: var(--laranja); color: var(--fundo); font-weight: 900; text-align: center; line-height: 33px; }
   a { color: #FF8A45; }
-  .botao { display: block; margin: 20px 0 8px; padding: 17px; border-radius: 10px; background: #FF6A13; color: #111214; font-weight: 700; text-align: center; text-decoration: none; }
-  .nota { color: #b4b4bc; font-size: 15px; }
-  .alerta { padding: 12px 14px; border: 1px solid #FBBF24; border-radius: 10px; }
-  #termos { margin-top: 40px; border-top: 1px solid #3f3f46; }
+  .botao { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 28px 0 10px; padding: 18px 16px 16px; border-radius: 14px; background: var(--laranja); color: var(--fundo); font-weight: 900; font-size: 19px; text-decoration: none; box-shadow: 0 10px 30px rgba(255, 106, 19, 0.25); transition: filter 0.15s; }
+  .botao:hover { filter: brightness(1.08); }
+  .botao svg { width: 22px; height: 22px; margin-top: -3px; }
+  .nota { color: var(--suave); font-size: 15px; }
+  .alerta { padding: 14px 16px; border: 1px solid #FBBF24; border-radius: 14px; background: rgba(251, 191, 36, 0.08); }
+  #termos { margin-top: 56px; padding-top: 8px; border-top: 1px solid var(--linha); color: #D4D7DE; font-size: 16px; }
   a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <a href="/">Voltar ao mapa</a>
+  <nav><a class="marca" href="/"><img src="linha.svg" alt="" width="32" height="32">Tremor<b>BH</b></a><a href="/">Ver o mapa</a></nav>
   <h1>Ajude a medir as ruas de BH</h1>
   <p>O Tremor BH usa o celular parado dentro do carro, no console ou num suporte, para medir o quanto cada rua sacode. O que você mede ajuda a completar o mapa.</p>
   <p class="alerta" id="iphone" hidden>O app só funciona em Android. No iPhone ainda não dá para medir, mas o mapa abre normalmente.</p>
   <p class="alerta" id="instagram" hidden>Você está no navegador do Instagram, que costuma bloquear downloads. Toque nos três pontinhos no canto da tela e escolha abrir no navegador.</p>
-  <a class="botao" href="/tremor-bh.apk" download>Baixar o app para Android</a>
+  <a class="botao" href="/tremor-bh.apk" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Baixar o app para Android</a>
   <p class="nota">Versão <!--VERSAO-->, <!--TAMANHO--> MB, Android 8 ou mais novo. Grátis e em fase de teste.</p>
   <p>Ao abrir, o app mostra os termos de uso e só começa depois que você aceitar. Eles também estão <a href="#termos">no fim desta página</a>.</p>
 

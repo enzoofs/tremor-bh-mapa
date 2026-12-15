@@ -13,5 +13,6 @@ gunzip -c nuvem/bairros.json.gz > site-publico/bairros.json
 baixar() { curl -fsS --compressed --retry 5 --retry-all-errors -o "site-publico/$2" "https://tremor-bh.vercel.app/$1"; }
 baixar "" index.html
 baixar baixar baixar.html
+cp ferramentas/marca/* site-publico/  # logo, ícones, fonte e prévia do link vêm do próprio repositório
 for f in busca_endereco.js enderecos.json tremor-bh.apk versao.json dados.json; do baixar "$f" "$f"; done
 python3 -I -c 'import sys; sys.path.insert(0, "ferramentas"); import mapa_publico; print(mapa_publico.config_vercel(), end="")' > site-publico/vercel.json
