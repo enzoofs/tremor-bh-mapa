@@ -73,6 +73,9 @@
   .ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #22d3ee; border: 2px solid #fff; vertical-align: -1px; }
   #ajudar { display: block; margin-top: 14px; padding: 13px 12px 11px; border-radius: 11px; background: var(--laranja); color: var(--fundo); font-weight: 800; font-size: 15px; text-align: center; text-decoration: none; transition: filter 0.15s; }
   #ajudar:hover { filter: brightness(1.08); }
+  #jogar { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; margin-top: 8px; padding: 2px 16px 0 14px; border-radius: 12px; background: var(--texto); color: var(--fundo); box-shadow: var(--sombra); font-weight: 800; font-size: 15px; text-decoration: none; transition: filter 0.15s; }
+  #jogar:hover { filter: brightness(0.92); }
+  #jogar svg { width: 14px; height: 14px; margin-top: -2px; fill: currentColor; }
   #alternar { min-height: 36px; padding: 2px 12px 0; border: 1px solid var(--linha); border-radius: 9px; background: var(--campo); color: var(--texto); font-size: 14px; font-weight: 700; cursor: pointer; }
   #painel.fechado { display: flex; align-items: center; gap: 8px; width: auto; padding: 8px; }
   #painel.fechado #cabeca { margin: 0; gap: 8px; }
@@ -103,6 +106,7 @@
     <input id="endereco" type="search" placeholder="Buscar rua e número" aria-label="Buscar rua e número" autocomplete="off" spellcheck="false">
     <div id="resultados" aria-live="polite"></div>
   </form>
+  <a id="jogar" href="https://tremorbh.vercel.app/"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1v12l11-6z"/></svg>Jogar: dirija por BH</a>
 </div>
 <div id="painel">
   <div id="cabeca">
