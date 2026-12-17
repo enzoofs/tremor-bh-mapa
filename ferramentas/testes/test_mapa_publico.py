@@ -82,3 +82,8 @@ def test_pagina_de_baixar_traz_todos_os_termos_do_app_e_escapa_html():
     assert html.startswith("1.1|6,7|")
     assert "GPS &lt;b&gt;" in html and "<b>" not in html
     assert html.count("<li>") == 3 and html.count("<h3>") == 2
+
+
+def test_pagina_leva_as_analises_dentro():
+    pagina = pub.pagina_mapa()
+    assert "raiz.Analises = api" in pagina and "<!-- analises.js -->" not in pagina

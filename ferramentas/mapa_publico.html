@@ -73,6 +73,9 @@
   .ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #22d3ee; border: 2px solid #fff; vertical-align: -1px; }
   #ajudar { display: block; margin-top: 14px; padding: 13px 12px 11px; border-radius: 11px; background: var(--laranja); color: var(--fundo); font-weight: 800; font-size: 15px; text-align: center; text-decoration: none; transition: filter 0.15s; }
   #ajudar:hover { filter: brightness(1.08); }
+  #jogar { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; margin-top: 8px; padding: 2px 16px 0 14px; border-radius: 12px; background: var(--texto); color: var(--fundo); box-shadow: var(--sombra); font-weight: 800; font-size: 15px; text-decoration: none; transition: filter 0.15s; }
+  #jogar:hover { filter: brightness(0.92); }
+  #jogar svg { width: 14px; height: 14px; margin-top: -2px; fill: currentColor; }
   #alternar { min-height: 36px; padding: 2px 12px 0; border: 1px solid var(--linha); border-radius: 9px; background: var(--campo); color: var(--texto); font-size: 14px; font-weight: 700; cursor: pointer; }
   #painel.fechado { display: flex; align-items: center; gap: 8px; width: auto; padding: 8px; }
   #painel.fechado #cabeca { margin: 0; gap: 8px; }
@@ -88,6 +91,35 @@
   .maplibregl-ctrl-attrib.maplibregl-compact-show { z-index: 3; }
   #aviso { display: none; position: absolute; z-index: 3; top: 76px; left: 12px; right: 12px; background: #7f1d1d; color: #fff; padding: 11px 13px; border-radius: 12px; font-size: 14px; }
   .maplibregl-popup-content { background: var(--vidro); color: var(--texto); font: 500 14px/1.5 var(--letra); white-space: pre-line; padding: 13px 32px 13px 15px; border: 1px solid var(--linha); border-radius: 13px; box-shadow: var(--sombra); }
+  #ver-analises { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; margin: 8px 0 0 6px; padding: 2px 16px 0; vertical-align: top; border-radius: 12px;
+    background: var(--laranja); color: var(--fundo); font-weight: 800; font-size: 15px; text-decoration: none; box-shadow: var(--sombra); }
+  #ver-analises:hover { filter: brightness(1.08); }
+  /* aba de análises: cobre o mapa inteiro e rola sozinha */
+  #analises { position: fixed; inset: 0; z-index: 4; overflow: auto; background: var(--fundo); color: var(--texto); font-size: 15px; line-height: 1.45; overscroll-behavior: contain; }
+  #analises header, #analises-corpo { max-width: 600px; margin: 0 auto; padding: 0 16px; }
+  #analises header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-top: max(16px, env(safe-area-inset-top)); }
+  #analises h1 { margin: 4px 0 8px; font-size: 24px; }
+  #analises h2 { margin: 30px 0 2px; font-size: 18px; }
+  #analises h3 { margin: 0; font-size: 18px; }
+  #analises p { margin: 4px 0; }
+  #analises .explica { color: var(--suave); font-size: 13px; }
+  #analises .resumo { font-weight: 700; font-size: 17px; }
+  #analises ol { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: posicao; }
+  #analises li { counter-increment: posicao; border-top: 1px solid var(--linha); }
+  #analises .linha { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 2px; border: 0; background: none; color: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+  #analises .linha::before { content: counter(posicao) "º"; min-width: 28px; color: var(--suave); font-weight: 700; }
+  #analises .linha:hover { background: var(--campo); }
+  #analises .textos { flex: 1; min-width: 0; }
+  #analises .textos b, #analises .textos small { display: block; }
+  #analises .linha strong { color: var(--laranja); font-size: 18px; white-space: nowrap; }
+  #analises button.mais, #analises .botao, #fechar-analises { min-height: 44px; padding: 2px 14px 0; border: 1px solid var(--linha); border-radius: 10px; background: var(--campo); color: var(--texto); font-size: 14px; font-weight: 700; cursor: pointer; }
+  #fechar-analises { flex: none; }
+  #analises button.mais { width: 100%; margin-top: 8px; }
+  #analises .botao { display: inline-flex; align-items: center; margin: 10px 8px 0 0; text-decoration: none; }
+  #analises .forte { background: var(--laranja); border-color: var(--laranja); color: var(--fundo); }
+  #analises .busca-bairro input { width: 100%; box-sizing: border-box; min-height: 46px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--linha); border-radius: 12px; background: var(--campo); color: var(--texto); font-size: 16px; }
+  #analises .cartao { margin-top: 10px; padding: 14px 16px 16px; border: 1px solid var(--laranja); border-radius: 14px; }
+  #analises .posicao { color: var(--laranja); font-size: 34px; font-weight: 900; line-height: 1.1; }
   .compartilhar { display: block; width: 100%; min-height: 40px; margin-top: 10px; border: 1px solid var(--linha); border-radius: 10px; background: var(--campo); color: var(--texto); font-size: 14px; font-weight: 700; cursor: pointer; }
   .compartilhar:hover { background: rgba(255, 255, 255, 0.1); }
   .compartilhar:focus-visible { outline: 2px solid var(--laranja); }
@@ -103,6 +135,8 @@
     <input id="endereco" type="search" placeholder="Buscar rua e número" aria-label="Buscar rua e número" autocomplete="off" spellcheck="false">
     <div id="resultados" aria-live="polite"></div>
   </form>
+  <a id="jogar" href="https://tremorbh.vercel.app/"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1v12l11-6z"/></svg>Jogar: dirija por BH</a>
+  <a id="ver-analises" href="#analises">Análises</a>
 </div>
 <div id="painel">
   <div id="cabeca">
@@ -144,8 +178,13 @@
   </div>
   <a id="ajudar" href="/baixar">Baixar o app e ajudar a medir</a>
 </div>
+<section id="analises" role="dialog" aria-labelledby="analises-titulo" hidden>
+  <header><h1 id="analises-titulo">Como estão as ruas de BH, até agora</h1><button id="fechar-analises" type="button">Ver o mapa</button></header>
+  <div id="analises-corpo"></div>
+</section>
 <div id="aviso" role="status"></div>
 <script src="busca_endereco.js"></script>
+<!-- analises.js -->
 <script>
 const el = (id) => document.getElementById(id);
 const num = (v, casas) => v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -283,7 +322,8 @@ mapa.once("idle", () => document.querySelector(".maplibregl-ctrl-attrib")?.class
 // no celular o painel cobre a parte de baixo: centraliza na área que sobra
 const folga = () => ({ top: 60, right: 0, left: 0, bottom: innerWidth < 700 ? el("painel").offsetHeight + 30 : 0 });
 const carregado = new Promise((ok) => mapa.once("style.load", ok));
-Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
+const dadosTremor = baixar("dados.json");
+Promise.all([dadosTremor, carregado]).then(([dados]) => {
   const tremor = preparar(dados);
   for (const [id, data] of Object.entries({ ...tremor, buracos: pontosBuraco(dados) })) mapa.addSource(id, { type: "geojson", data });
   mapa.addLayer({ id: "linhas", type: "line", source: "linhas", paint: { "line-color": ["get", "cor"],
@@ -308,7 +348,14 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
   mapa.addSource("bairro", { type: "geojson", data: colecao([]) });
   mapa.addLayer({ id: "bairro", type: "line", source: "bairro", paint: { "line-color": "#f4f4f5", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
   mapa.addLayer(espiao);
-  const abrirEm = ligarCliques(ligarBairros(dados));
+  const abrirBairro = ligarBairros(dados);
+  irAoBairro = (b) => {
+    const x = b.aneis.flatMap((a) => a.filter((_, i) => i % 2 === 0)), y = b.aneis.flatMap((a) => a.filter((_, i) => i % 2 === 1));
+    const caixa = [[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]];
+    mapa.fitBounds(caixa, { padding: folga(), pitch: 40, duration: 0 });
+    abrirBairro(new maplibregl.LngLat((caixa[0][0] + caixa[1][0]) / 2, (caixa[0][1] + caixa[1][1]) / 2), b.nome);
+  };
+  const abrirEm = ligarCliques(abrirBairro);
   const abrirLink = async () => {
     const link = lerLink(location.hash);
     if (!link) return;
@@ -323,6 +370,58 @@ Promise.all([baixar("dados.json"), carregado]).then(([dados]) => {
   window.addEventListener("hashchange", abrirLink);
   return abrirLink();
 }).catch((erro) => { console.error(erro); el("resumo").textContent = ""; avisar("Não consegui carregar as ruas medidas. Recarregue a página."); });
+
+// ---------- aba de análises: "#analises" ou "#analises/<bairro>" ----------
+let irAoBairro = null, painelAnalises = null;
+function fecharAnalises() {
+  el("analises").hidden = true;
+}
+const acoesAnalises = {
+  // o link da rua já sabe ir até ela e abrir o balão; o botão voltar do celular retorna para as análises
+  verRua: (via) => { location.hash = fazerLink({ lat: via.lat, lon: via.lon, modo: "tremor" }); },
+  verBairro: (b) => {
+    if (!irAoBairro) return avisar("O mapa ainda está carregando. Tente de novo em um instante.");
+    history.pushState(null, "", location.pathname + location.search);
+    fecharAnalises();
+    irAoBairro(b);
+  },
+  compartilhar: async (texto, hash, botao) => {
+    const url = location.origin + location.pathname + hash;
+    try {
+      if (navigator.share) return await navigator.share({ title: document.title, text: texto, url });
+      await navigator.clipboard.writeText(`${texto} ${url}`);
+      botao.textContent = "Texto copiado";
+    } catch (erro) {
+      if (erro.name === "AbortError") return;
+      console.error(erro);
+      prompt("Copie o link:", url);
+    }
+  },
+};
+async function rotaAnalises() {
+  const pedido = Analises.lerAnalises(location.hash);
+  if (!pedido) return fecharAnalises();
+  el("analises").hidden = false;
+  try {
+    if (!painelAnalises) {
+      el("analises-corpo").replaceChildren("Somando as ruas…");
+      painelAnalises = Promise.all([dadosTremor, baixar("bairros.json")]).then(([dados, bairros]) =>
+        Analises.montar(el("analises-corpo"), Analises.analisar(dados, bairros, { dentro, mediana }), acoesAnalises));
+    }
+    const painel = await painelAnalises;
+    if (pedido.bairro) painel.abrirBairro(pedido.bairro);
+  } catch (erro) {
+    console.error(erro);
+    painelAnalises = null;
+    el("analises-corpo").replaceChildren("Não consegui carregar as análises. Confira a internet e tente de novo.");
+  }
+}
+const sairDasAnalises = () => { history.replaceState(null, "", location.pathname + location.search); fecharAnalises(); };
+el("fechar-analises").addEventListener("click", sairDasAnalises);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !el("analises").hidden) sairDasAnalises(); });
+addEventListener("hashchange", rotaAnalises);
+addEventListener("popstate", rotaAnalises);
+rotaAnalises();
 
 // ---------- tremor ou lentidão ----------
 function mostrar({ linhas, paredes }, faixas, resumo) {
@@ -438,10 +537,10 @@ function textoBairro([nome, moradores, ivs], r, tremorBH) {
 function ligarBairros(dados) {
   const tremorBH = mediana(dados.ruas.map((r) => r[1]));
   let pronto = null;
-  return async (lngLat) => {
+  return async (lngLat, nome) => {
     try {
       const [bairros, lentidao] = await (pronto ??= Promise.all([baixar("bairros.json"), baixar("lentidao.json")]));
-      const achado = bairros.find(([, , , aneis]) => dentro(lngLat.lng, lngLat.lat, aneis));
+      const achado = bairros.find(([n, , , aneis]) => (nome ? n === nome : dentro(lngLat.lng, lngLat.lat, aneis)));
       const caixa = document.createElement("div");
       caixa.textContent = achado ? textoBairro(achado, resumirBairro(achado[3], dados, lentidao), tremorBH) : "Fora de BH: só tenho os bairros da capital.";
       const popup = mostrarBalao(lngLat, caixa);
