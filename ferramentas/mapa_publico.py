@@ -114,6 +114,14 @@ def config_vercel():
         {"key": "Content-Disposition", "value": "attachment; filename=tremor-bh.apk"}]}]}, indent=1)
 
 
+def pagina_mapa(modelo=None):
+    """A página do mapa com o analises.js dentro: o robô republica a página, mas não baixaria um arquivo à parte."""
+    modelo = MODELO.read_text() if modelo is None else modelo
+    if "<!-- analises.js -->" not in modelo:
+        sys.exit("a página do mapa perdeu a marca <!-- analises.js -->")
+    return modelo.replace("<!-- analises.js -->", f"<script>\n{(AQUI / 'analises.js').read_text()}</script>")
+
+
 def publicar_app(site):
     info = json.loads((APK / "output-metadata.json").read_text())["elements"][0]
     apk = APK / info["outputFile"]
@@ -171,7 +179,7 @@ def main():
     site.mkdir(parents=True, exist_ok=True)
     (site / "dados.json").write_text(texto_dados(dados))
     (site / "lentidao.json").write_text(texto_dados(gerar_lentidao(zonas)))
-    shutil.copyfile(MODELO, site / "index.html")
+    (site / "index.html").write_text(pagina_mapa())
     shutil.copyfile(m.BUSCA, site / "busca_endereco.js")
     for arquivo in MARCA.iterdir():
         shutil.copyfile(arquivo, site / arquivo.name)
