@@ -146,6 +146,7 @@
   <div id="legenda">
   <h1 id="titulo">Mapa de tremores de BH</h1>
   <small id="resumo">Carregando as ruas…</small>
+  <small id="confianca"></small>
   <small>Atualizado todo dia, por volta das 4h da manhã.</small>
   <fieldset id="modo" aria-label="O que mostrar no mapa">
     <label><input type="radio" name="modo" value="tremor" checked><span>Tremor</span></label>
@@ -430,6 +431,10 @@ function mostrar({ linhas, paredes }, faixas, resumo) {
   paredesNaTela = paredes.features;
   el("escala").replaceChildren(...faixas.map(([, cor]) => { const i = document.createElement("i"); i.style.background = cor; return i; }));
   el("resumo").textContent = `${num(linhas.features.length * 0.05, 0)} ${resumo}`;
+  // conf 2 = 4 passagens ou mais: o mínimo para confiar no número da rua
+  const confiaveis = linhas.features.filter((f) => f.properties.conf === 2).length;
+  el("confianca").textContent = linhas.features.length
+    ? `Primeira leitura: só ${Math.round(100 * confiaveis / linhas.features.length)}% já tem as 4 passagens que dão confiança.` : "";
 }
 function ligarModos(tremor, faixasTremor) {
   let lentidao = null;

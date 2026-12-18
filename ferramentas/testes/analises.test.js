@@ -68,3 +68,9 @@ test("link da análise vai e volta", () => {
   assert.equal(lerAnalises("#tremor/-19.9/-43.9"), null);
   assert.equal(lerAnalises("#analises/%E0%A4%A"), null);
 });
+
+test("conta a parte medida 4 vezes ou mais", () => {
+  const varias = { ...dados, ruas: [...pedacos(2, 0.3, 0.1, 0.2, 6), ...pedacos(3, 0.3, 0.1, 0.3, 3, 1), ...pedacos(4, 0.3, 0.1, 0.4, 1, 2)] };
+  const v = analisar(varias, bairros, ajuda);
+  assert.deepEqual([v.umaPct, v.confiavelPct], [60, 10]);
+});
