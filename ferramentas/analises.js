@@ -98,6 +98,7 @@
     return {
       pedacos: pedacos.length, km: pedacos.length * 5 / 100, ruinsPct: ruins(pedacos),
       umaPct: porcento(pedacos.filter((p) => p.conf === 0).length, pedacos.length),
+      confiavelPct: porcento(pedacos.filter((p) => p.conf === 2).length, pedacos.length),  // 4 passagens ou mais
       piso: { asfalto: ruins(pedacos.filter((p) => !p.calcamento)), calcamento: ruins(pedacos.filter((p) => p.calcamento)) },
       avenidas: semCalcada.filter((v) => !VIA_PEQUENA.test(v.nome) && v.n >= MIN_AVENIDA).sort(pior),
       ruas: semCalcada.filter((v) => VIA_PEQUENA.test(v.nome) && v.n >= MIN_RUA).sort(pior),
@@ -205,7 +206,7 @@
     const bairro = (b) => linha(b.nome, `${num(b.km, 1)} km medidos`, `${b.pct}%`, () => acoes.verBairro(b));
     const busca = buscaBairro(r, acoes);
     const resumo = novo("p", "resumo", `${num(r.km)} km medidos dentro de BH, contando cada sentido. ${r.ruinsPct}% sacode muito.`);
-    const aviso = novo("p", "explica", `É um retrato parcial: ${r.umaPct}% dos pedaços foram medidos uma vez só, e a amostra é por onde os motoristas passaram, não a cidade toda. Os números mudam conforme mais gente mede.`);
+    const aviso = novo("p", "explica", `É um retrato parcial: ${r.umaPct}% dos pedaços foram medidos uma vez só e só ${r.confiavelPct}% já têm as 4 passagens que dão confiança. A amostra é por onde os motoristas passaram, não a cidade toda. Os números mudam conforme mais gente mede.`);
     const piso = novo("p", "explica", `No asfalto, ${r.piso.asfalto}% do trecho sacode muito; no calçamento, ${r.piso.calcamento}%. Por isso as ruas de calçamento têm lista própria (o piso vem do cadastro da prefeitura, que é antigo).`);
     const solavancos = r.bairros.filter((b) => b.solavancos >= 3).sort((a, b) => b.porKm - a.porKm);
     caixa.replaceChildren(resumo, aviso, busca,
