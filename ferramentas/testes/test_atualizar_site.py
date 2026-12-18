@@ -49,3 +49,16 @@ def test_confere_tambem_a_lentidao():
 def test_para_sem_area_privada_configurada():
     with pytest.raises(SystemExit, match="área privada"):
         robo.conferir(site(100), site(100), [])
+
+
+def test_espera_a_vercel_trocar_a_versao():
+    respostas = iter([{"v": 1}, {"v": 1}, {"v": 2}])
+    pausas = []
+    assert robo.esperar_no_ar({"dados.json": '{"v": 2}'}, ler=lambda nome: next(respostas), dormir=pausas.append)
+    assert len(pausas) == 2
+
+
+def test_desiste_se_a_versao_nova_nunca_aparece():
+    pausas = []
+    assert not robo.esperar_no_ar({"dados.json": '{"v": 2}'}, ler=lambda nome: {"v": 1}, dormir=pausas.append)
+    assert len(pausas) == robo.TENTATIVAS - 1

@@ -14,6 +14,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -29,10 +30,12 @@ SITE = AQUI.parent / "site-publico"
 NO_AR = "https://tremor-bh.vercel.app/"
 VERCEL = ["npx", "--yes", "vercel@69.1.0", "deploy", "--prod", "--yes"]  # versão fixa: nada novo entra sozinho
 MINIMO = 0.9  # voluntário pode apagar os dados dele, mas sumir mais de 10% é defeito
+TENTATIVAS, PAUSA = 8, 15  # a Vercel leva alguns segundos para servir a versão nova: confere por até ~2 min
 
 
-def ler_no_ar(arquivo):
-    pedido = urllib.request.Request(NO_AR + arquivo, headers={"Cache-Control": "no-cache"})
+def ler_no_ar(arquivo, fresco=False):
+    # fresco: endereço diferente a cada vez, para a borda da Vercel não devolver a cópia velha
+    pedido = urllib.request.Request(NO_AR + arquivo + (f"?v={time.time_ns()}" if fresco else ""), headers={"Cache-Control": "no-cache"})
     try:
         with urllib.request.urlopen(pedido, timeout=60) as r:
             return json.load(r)
@@ -51,6 +54,16 @@ def conferir(novo, atual, zonas):
         sys.exit("NÃO publiquei: há ponto em área privada ou nenhuma área configurada")
     if atual and len(novo["ruas"]) < MINIMO * len(atual["ruas"]):
         sys.exit(f"NÃO publiquei: o mapa encolheu de {len(atual['ruas'])} para {len(novo['ruas'])} pedaços")
+
+
+def esperar_no_ar(textos, ler=lambda nome: ler_no_ar(nome, fresco=True), dormir=time.sleep):
+    """True quando o site já serve todos os arquivos novos."""
+    for tentativa in range(TENTATIVAS):
+        if tentativa:
+            dormir(PAUSA)
+        if all(ler(nome) == json.loads(texto) for nome, texto in textos.items()):
+            return True
+    return False
 
 
 def publicar(textos):
@@ -82,8 +95,8 @@ def main():
     if sys.argv[1:] == ["--ensaio"]:
         return print("ensaio, não publiquei")
     publicar(textos)
-    if any(ler_no_ar(nome) != json.loads(texto) for nome, texto in textos.items()):
-        sys.exit("a Vercel aceitou, mas o site ainda mostra os dados antigos")
+    if not esperar_no_ar(textos):
+        sys.exit(f"a Vercel aceitou, mas o site ainda mostra os dados antigos depois de {TENTATIVAS * PAUSA} s")
     print("publicado")
 
 
